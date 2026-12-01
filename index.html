@@ -146,97 +146,179 @@
         <h1>Global Forex Trading Pairs</h1>
         <p class="subtitle">Static offline reference directory of Major, Minor, and Exotic FX pairs</p>
       </div>
-      <button class="copy-btn" id="exportCsvBtn">Export CSV</button>
+      <button class="copy-btn" id="exportCsvBtn" type="button">Export CSV</button>
     </header>
 
     <div class="controls">
       <input type="search" id="searchInput" placeholder="Search symbol, currency, or nickname (e.g. EUR/USD, Yen, Cable)..." />
       <div class="filters" id="filterGroup">
-        <button class="filter-btn active" data-category="All">All</button>
-        <button class="filter-btn" data-category="Major">Majors (7)</button>
-        <button class="filter-btn" data-category="Minor">Minors (21)</button>
-        <button class="filter-btn" data-category="Exotic">Exotics (54)</button>
+        <button class="filter-btn active" type="button" data-category="All">All</button>
+        <button class="filter-btn" type="button" data-category="Major">Majors (7)</button>
+        <button class="filter-btn" type="button" data-category="Minor">Minors (21)</button>
+        <button class="filter-btn" type="button" data-category="Exotic">Exotics (61)</button>
       </div>
     </div>
 
-    <div class="stats" id="statsBar"></div>
+    <div class="stats" id="statsBar">Loading pairs...</div>
     <main class="grid" id="pairsGrid"></main>
   </div>
 
   <script>
-    const CURRENCY_NAMES = {
-      USD: "US Dollar", EUR: "Euro", JPY: "Japanese Yen", GBP: "British Pound",
-      AUD: "Australian Dollar", CAD: "Canadian Dollar", CHF: "Swiss Franc",
-      NZD: "New Zealand Dollar", SEK: "Swedish Krona", NOK: "Norwegian Krone",
-      DKK: "Danish Krone", SGD: "Singapore Dollar", HKD: "Hong Kong Dollar",
-      MXN: "Mexican Peso", ZAR: "South African Rand", TRY: "Turkish Lira",
-      PLN: "Polish Zloty", HUF: "Hungarian Forint", CZK: "Czech Koruna",
-      CNH: "Offshore Chinese Yuan", INR: "Indian Rupee", KRW: "South Korean Won",
-      THB: "Thai Baht", ILS: "Israeli New Shekel", BRL: "Brazilian Real",
-      CLP: "Chilean Peso", COP: "Colombian Peso", TWD: "Taiwan Dollar",
-      SAR: "Saudi Riyal", AED: "UAE Dirham"
-    };
+    document.addEventListener("DOMContentLoaded", function () {
+      const CURRENCY_NAMES = {
+        USD: "US Dollar", EUR: "Euro", JPY: "Japanese Yen", GBP: "British Pound",
+        AUD: "Australian Dollar", CAD: "Canadian Dollar", CHF: "Swiss Franc",
+        NZD: "New Zealand Dollar", SEK: "Swedish Krona", NOK: "Norwegian Krone",
+        DKK: "Danish Krone", SGD: "Singapore Dollar", HKD: "Hong Kong Dollar",
+        MXN: "Mexican Peso", ZAR: "South African Rand", TRY: "Turkish Lira",
+        PLN: "Polish Zloty", HUF: "Hungarian Forint", CZK: "Czech Koruna",
+        CNH: "Offshore Chinese Yuan", INR: "Indian Rupee", KRW: "South Korean Won",
+        THB: "Thai Baht", ILS: "Israeli New Shekel", BRL: "Brazilian Real",
+        CLP: "Chilean Peso", COP: "Colombian Peso", TWD: "Taiwan Dollar",
+        SAR: "Saudi Riyal", AED: "UAE Dirham"
+      };
 
-    const NICKNAMES = {
-      "EUR/USD": "Fiber", "USD/JPY": "Gopher", "GBP/USD": "Cable",
-      "USD/CHF": "Swissie", "AUD/USD": "Aussie", "USD/CAD": "Loonie",
-      "NZD/USD": "Kiwi", "EUR/GBP": "Chunnel", "EUR/JPY": "Yuppy",
-      "GBP/JPY": "Geppy / Dragon"
-    };
+      const NICKNAMES = {
+        "EUR/USD": "Fiber", "USD/JPY": "Gopher", "GBP/USD": "Cable",
+        "USD/CHF": "Swissie", "AUD/USD": "Aussie", "USD/CAD": "Loonie",
+        "NZD/USD": "Kiwi", "EUR/GBP": "Chunnel", "EUR/JPY": "Yuppy",
+        "GBP/JPY": "Geppy / Dragon"
+      };
 
-    const RAW_PAIRS = {
-      Major: [
-        "EUR/USD", "USD/JPY", "GBP/USD", "USD/CHF", "AUD/USD", "USD/CAD", "NZD/USD"
-      ],
-      Minor: [
-        "EUR/GBP", "EUR/JPY", "EUR/CHF", "EUR/AUD", "EUR/CAD", "EUR/NZD",
-        "GBP/JPY", "GBP/CHF", "GBP/AUD", "GBP/CAD", "GBP/NZD",
-        "AUD/JPY", "AUD/CHF", "AUD/CAD", "AUD/NZD",
-        "CAD/JPY", "CAD/CHF", "CHF/JPY",
-        "NZD/JPY", "NZD/CHF", "NZD/CAD"
-      ],
-      Exotic: [
-        "USD/SEK", "USD/NOK", "USD/DKK", "USD/SGD", "USD/HKD", "USD/MXN",
-        "USD/ZAR", "USD/TRY", "USD/PLN", "USD/HUF", "USD/CZK", "USD/CNH",
-        "USD/INR", "USD/KRW", "USD/THB", "USD/ILS", "USD/BRL", "USD/CLP",
-        "USD/COP", "USD/TWD", "USD/SAR", "USD/AED",
-        "EUR/SEK", "EUR/NOK", "EUR/DKK", "EUR/SGD", "EUR/HKD", "EUR/MXN",
-        "EUR/ZAR", "EUR/TRY", "EUR/PLN", "EUR/HUF", "EUR/CZK", "EUR/CNH",
-        "EUR/ILS",
-        "GBP/SEK", "GBP/NOK", "GBP/DKK", "GBP/SGD", "GBP/HKD", "GBP/MXN",
-        "GBP/ZAR", "GBP/TRY", "GBP/PLN",
-        "AUD/SGD", "AUD/HKD", "AUD/CNH",
-        "NZD/SGD", "NZD/HKD",
-        "CAD/SGD", "CAD/HKD",
-        "CHF/SEK", "CHF/NOK", "CHF/SGD", "CHF/ZAR", "CHF/TRY",
-        "SGD/JPY", "ZAR/JPY", "TRY/JPY", "MXN/JPY", "CNH/JPY", "HKD/JPY"
-      ]
-    };
+      const RAW_PAIRS = {
+        Major: [
+          "EUR/USD", "USD/JPY", "GBP/USD", "USD/CHF", "AUD/USD", "USD/CAD", "NZD/USD"
+        ],
+        Minor: [
+          "EUR/GBP", "EUR/JPY", "EUR/CHF", "EUR/AUD", "EUR/CAD", "EUR/NZD",
+          "GBP/JPY", "GBP/CHF", "GBP/AUD", "GBP/CAD", "GBP/NZD",
+          "AUD/JPY", "AUD/CHF", "AUD/CAD", "AUD/NZD",
+          "CAD/JPY", "CAD/CHF", "CHF/JPY",
+          "NZD/JPY", "NZD/CHF", "NZD/CAD"
+        ],
+        Exotic: [
+          "USD/SEK", "USD/NOK", "USD/DKK", "USD/SGD", "USD/HKD", "USD/MXN",
+          "USD/ZAR", "USD/TRY", "USD/PLN", "USD/HUF", "USD/CZK", "USD/CNH",
+          "USD/INR", "USD/KRW", "USD/THB", "USD/ILS", "USD/BRL", "USD/CLP",
+          "USD/COP", "USD/TWD", "USD/SAR", "USD/AED",
+          "EUR/SEK", "EUR/NOK", "EUR/DKK", "EUR/SGD", "EUR/HKD", "EUR/MXN",
+          "EUR/ZAR", "EUR/TRY", "EUR/PLN", "EUR/HUF", "EUR/CZK", "EUR/CNH",
+          "EUR/ILS",
+          "GBP/SEK", "GBP/NOK", "GBP/DKK", "GBP/SGD", "GBP/HKD", "GBP/MXN",
+          "GBP/ZAR", "GBP/TRY", "GBP/PLN",
+          "AUD/SGD", "AUD/HKD", "AUD/CNH",
+          "NZD/SGD", "NZD/HKD",
+          "CAD/SGD", "CAD/HKD",
+          "CHF/SEK", "CHF/NOK", "CHF/SGD", "CHF/ZAR", "CHF/TRY",
+          "SGD/JPY", "ZAR/JPY", "TRY/JPY", "MXN/JPY", "CNH/JPY", "HKD/JPY"
+        ]
+      };
 
-    const ALL_PAIRS = Object.entries(RAW_PAIRS).flatMap(([category, list]) =>
-      list.map(symbol => {
-        const [base, quote] = symbol.split("/");
-        return {
-          symbol,
-          raw: base + quote,
-          base,
-          quote,
-          category,
-          pip: quote === "JPY" ? "0.01 (2 dec)" : "0.0001 (4 dec)",
-          nickname: NICKNAMES[symbol] || "",
-          description: `${CURRENCY_NAMES[base] || base} / ${CURRENCY_NAMES[quote] || quote}`
-        };
-      })
-    );
+      const ALL_PAIRS = Object.entries(RAW_PAIRS).flatMap(function ([category, list]) {
+        return list.map(function (symbol) {
+          const parts = symbol.split("/");
+          const base = parts[0];
+          const quote = parts[1];
+          return {
+            symbol: symbol,
+            raw: base + quote,
+            category: category,
+            pip: quote === "JPY" ? "0.01 (2 dec)" : "0.0001 (4 dec)",
+            nickname: NICKNAMES[symbol] || "",
+            description: (CURRENCY_NAMES[base] || base) + " / " + (CURRENCY_NAMES[quote] || quote)
+          };
+        });
+      });
 
-    let activeCategory = "All";
-    let searchQuery = "";
+      let activeCategory = "All";
+      let searchQuery = "";
 
-    const grid = document.getElementById("pairsGrid");
-    const statsBar = document.getElementById("statsBar");
-    const searchInput = document.getElementById("searchInput");
+      const grid = document.getElementById("pairsGrid");
+      const statsBar = document.getElementById("statsBar");
+      const searchInput = document.getElementById("searchInput");
 
-    function getFiltered() {
-      const q = searchQuery.trim().toLowerCase();
-      return ALL_PAIRS.filter(p => {
-        const matchCat = activeCategory === "All" || p.category ===
+      function getFiltered() {
+        const q = searchQuery.trim().toLowerCase();
+        return ALL_PAIRS.filter(function (p) {
+          const matchCat = activeCategory === "All" || p.category === activeCategory;
+          const matchText = !q ||
+            p.symbol.toLowerCase().includes(q) ||
+            p.raw.toLowerCase().includes(q) ||
+            p.description.toLowerCase().includes(q) ||
+            p.nickname.toLowerCase().includes(q);
+          return matchCat && matchText;
+        });
+      }
+
+      function render() {
+        const items = getFiltered();
+        statsBar.textContent = "Showing " + items.length + " of " + ALL_PAIRS.length + " currency pairs";
+
+        if (!items.length) {
+          grid.innerHTML = '<div class="empty">No matching currency pairs found.</div>';
+          return;
+        }
+
+        grid.innerHTML = items.map(function (p) {
+          return (
+            '<article class="card">' +
+              '<div>' +
+                '<div class="card-top">' +
+                  '<span class="symbol">' + p.symbol + '</span>' +
+                  '<span class="badge ' + p.category + '">' + p.category + '</span>' +
+                '</div>' +
+                '<div class="name">' + p.description + '</div>' +
+                (p.nickname ? '<div class="name" style="color:#38bdf8;margin-top:2px;">Nickname: ' + p.nickname + '</div>' : '') +
+              '</div>' +
+              '<div class="meta">' +
+                '<span>Pip: ' + p.pip + '</span>' +
+                '<button class="copy-btn" type="button" data-copy="' + p.raw + '">Copy ' + p.raw + '</button>' +
+              '</div>' +
+            '</article>'
+          );
+        }).join("");
+      }
+
+      grid.addEventListener("click", function (e) {
+        const btn = e.target.closest(".copy-btn");
+        if (!btn) return;
+        const text = btn.getAttribute("data-copy");
+        navigator.clipboard.writeText(text);
+        const orig = btn.textContent;
+        btn.textContent = "Copied!";
+        setTimeout(function () { btn.textContent = orig; }, 1000);
+      });
+
+      document.getElementById("filterGroup").addEventListener("click", function (e) {
+        if (!e.target.matches(".filter-btn")) return;
+        document.querySelectorAll(".filter-btn").forEach(function (b) { b.classList.remove("active"); });
+        e.target.classList.add("active");
+        activeCategory = e.target.dataset.category;
+        render();
+      });
+
+      searchInput.addEventListener("input", function (e) {
+        searchQuery = e.target.value;
+        render();
+      });
+
+      document.getElementById("exportCsvBtn").addEventListener("click", function () {
+        const rows = [["Symbol", "Ticker", "Category", "Description", "Pip Size", "Nickname"]];
+        getFiltered().forEach(function (p) {
+          rows.push([p.symbol, p.raw, p.category, p.description, p.pip, p.nickname]);
+        });
+        const csv = rows.map(function (r) {
+          return r.map(function (v) { return '"' + v + '"'; }).join(",");
+        }).join("\n");
+        const blob = new Blob([csv], { type: "text/csv" });
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = "forex-pairs.csv";
+        a.click();
+      });
+
+      render();
+    });
+  </script>
+</body>
+</html>
