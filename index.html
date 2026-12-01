@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Forex Pairs Directory</title>
+  <title>Forex Pairs & Quant Strategy Lab</title>
   <style>
     :root {
       --bg: #0f172a;
@@ -23,144 +23,266 @@
       background: var(--bg);
       color: var(--text);
       line-height: 1.5;
-      padding: 1.5rem;
+      padding: 1.25rem;
     }
-    .container { max-width: 1100px; margin: 0 auto; }
+    .container { max-width: 1200px; margin: 0 auto; }
     header {
       display: flex;
       flex-wrap: wrap;
       justify-content: space-between;
       align-items: center;
       gap: 1rem;
-      margin-bottom: 1.5rem;
+      margin-bottom: 1.25rem;
       padding-bottom: 1rem;
       border-bottom: 1px solid var(--border);
     }
-    h1 { font-size: 1.5rem; font-weight: 700; letter-spacing: -0.02em; }
-    .subtitle { color: var(--muted); font-size: 0.9rem; }
-    .controls {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.75rem;
-      margin-bottom: 1.5rem;
-    }
-    input[type="search"] {
-      flex: 1 1 260px;
-      padding: 0.65rem 1rem;
+    h1 { font-size: 1.45rem; font-weight: 700; }
+    .subtitle { color: var(--muted); font-size: 0.88rem; }
+    .tabs { display: flex; gap: 0.5rem; }
+    .tab-btn, .btn {
+      padding: 0.55rem 1rem;
       border-radius: 8px;
       border: 1px solid var(--border);
       background: var(--card);
       color: var(--text);
-      font-size: 0.95rem;
-      outline: none;
+      cursor: pointer;
+      font-size: 0.85rem;
+      font-weight: 600;
     }
-    input[type="search"]:focus { border-color: var(--accent); }
-    .filters { display: flex; flex-wrap: wrap; gap: 0.5rem; }
-    button.filter-btn {
-      padding: 0.6rem 1rem;
+    .tab-btn.active, .btn-primary {
+      background: var(--accent);
+      color: #0f172a;
+      border-color: var(--accent);
+    }
+    .btn:hover { border-color: var(--accent); }
+    .view { display: none; }
+    .view.active { display: block; }
+
+    /* Quant Lab Layout */
+    .lab-grid {
+      display: grid;
+      grid-template-columns: 310px 1fr;
+      gap: 1rem;
+    }
+    @media (max-width: 860px) { .lab-grid { grid-template-columns: 1fr; } }
+    .panel {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1rem;
+    }
+    .panel h2 { font-size: 1rem; margin-bottom: 0.75rem; color: var(--accent); }
+    .field { margin-bottom: 0.75rem; }
+    .field label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-bottom: 0.25rem;
+    }
+    .field label span { color: var(--text); font-weight: 600; }
+    select, input[type="number"], input[type="range"] {
+      width: 100%;
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 0.45rem 0.6rem;
+      font-size: 0.85rem;
+    }
+    input[type="range"] { padding: 0; }
+    .metrics-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 0.65rem;
+      margin-bottom: 1rem;
+    }
+    .metric-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.65rem;
+    }
+    .metric-box .k { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; }
+    .metric-box .v { font-size: 1.05rem; font-weight: 700; margin-top: 2px; }
+    canvas {
+      width: 100%;
+      height: 270px;
+      background: #0b1120;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      display: block;
+    }
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.9rem;
+      font-size: 0.75rem;
+      color: var(--muted);
+      margin: 0.45rem 0 1rem;
+    }
+    .dot { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; }
+
+    /* Directory Layout */
+    .controls { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-bottom: 1rem; }
+    input[type="search"] {
+      flex: 1 1 260px;
+      padding: 0.6rem 0.9rem;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      font-size: 0.9rem;
+    }
+    .filters { display: flex; flex-wrap: wrap; gap: 0.45rem; }
+    .filter-btn {
+      padding: 0.55rem 0.9rem;
       border-radius: 8px;
       border: 1px solid var(--border);
       background: var(--card);
       color: var(--muted);
       cursor: pointer;
-      font-size: 0.875rem;
+      font-size: 0.82rem;
       font-weight: 600;
-      transition: all 0.15s ease;
     }
-    button.filter-btn:hover { color: var(--text); border-color: var(--muted); }
-    button.filter-btn.active {
-      background: var(--accent);
-      color: #0f172a;
-      border-color: var(--accent);
-    }
-    .stats {
-      font-size: 0.85rem;
-      color: var(--muted);
-      margin-bottom: 1rem;
-    }
+    .filter-btn.active { background: var(--accent); color: #0f172a; border-color: var(--accent); }
+    .stats { font-size: 0.82rem; color: var(--muted); margin-bottom: 0.85rem; }
     .grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
-      gap: 0.9rem;
+      grid-template-columns: repeat(auto-fill, minmax(245px, 1fr));
+      gap: 0.85rem;
     }
     .card {
       background: var(--card);
       border: 1px solid var(--border);
       border-radius: 10px;
-      padding: 1rem;
+      padding: 0.9rem;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
-      gap: 0.65rem;
-      transition: transform 0.12s ease, background 0.12s ease;
+      gap: 0.6rem;
     }
-    .card:hover { background: var(--card-hover); transform: translateY(-2px); }
-    .card-top {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-    }
-    .symbol { font-size: 1.15rem; font-weight: 700; letter-spacing: 0.02em; }
+    .card-top { display: flex; justify-content: space-between; align-items: center; }
+    .symbol { font-size: 1.1rem; font-weight: 700; }
     .badge {
-      font-size: 0.7rem;
+      font-size: 0.68rem;
       font-weight: 700;
       text-transform: uppercase;
-      padding: 0.2rem 0.5rem;
+      padding: 0.18rem 0.48rem;
       border-radius: 999px;
     }
     .badge.Major { background: rgba(34, 197, 94, 0.15); color: var(--major); }
     .badge.Minor { background: rgba(234, 179, 8, 0.15); color: var(--minor); }
     .badge.Exotic { background: rgba(244, 63, 94, 0.15); color: var(--exotic); }
-    .name { font-size: 0.85rem; color: var(--muted); }
+    .name { font-size: 0.82rem; color: var(--muted); }
     .meta {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      font-size: 0.78rem;
+      font-size: 0.75rem;
       color: var(--muted);
-      padding-top: 0.5rem;
+      padding-top: 0.45rem;
       border-top: 1px solid rgba(51, 65, 85, 0.6);
     }
-    .copy-btn {
+    .card-actions { display: flex; gap: 0.35rem; }
+    .mini-btn {
       background: transparent;
       border: 1px solid var(--border);
       color: var(--text);
-      border-radius: 6px;
-      padding: 0.25rem 0.55rem;
-      font-size: 0.75rem;
+      border-radius: 5px;
+      padding: 0.22rem 0.48rem;
+      font-size: 0.72rem;
       cursor: pointer;
     }
-    .copy-btn:hover { border-color: var(--accent); color: var(--accent); }
-    .empty {
-      text-align: center;
-      padding: 3rem 1rem;
-      color: var(--muted);
-      grid-column: 1 / -1;
-    }
+    .mini-btn:hover { border-color: var(--accent); color: var(--accent); }
   </style>
 </head>
 <body>
   <div class="container">
     <header>
       <div>
-        <h1>Global Forex Trading Pairs</h1>
-        <p class="subtitle">Static offline reference directory of Major, Minor, and Exotic FX pairs</p>
+        <h1>Global Forex Pairs & Quant Lab</h1>
+        <p class="subtitle">Zero-API FX directory, Stochastic Price Engine, S&D + BoS Detector & Monte Carlo Simulator</p>
       </div>
-      <button class="copy-btn" id="exportCsvBtn" type="button">Export CSV</button>
+      <div class="tabs">
+        <button class="tab-btn active" type="button" data-tab="labView">5-Method Quant Lab</button>
+        <button class="tab-btn" type="button" data-tab="dirView">All Pairs Directory (89)</button>
+      </div>
     </header>
 
-    <div class="controls">
-      <input type="search" id="searchInput" placeholder="Search symbol, currency, or nickname (e.g. EUR/USD, Yen, Cable)..." />
-      <div class="filters" id="filterGroup">
-        <button class="filter-btn active" type="button" data-category="All">All</button>
-        <button class="filter-btn" type="button" data-category="Major">Majors (7)</button>
-        <button class="filter-btn" type="button" data-category="Minor">Minors (21)</button>
-        <button class="filter-btn" type="button" data-category="Exotic">Exotics (61)</button>
-      </div>
-    </div>
+    <!-- VIEW 1: ALL 5 METHODS -->
+    <section id="labView" class="view active">
+      <div class="lab-grid">
+        <aside class="panel">
+          <h2>1. Parameter Calibration</h2>
+          <div class="field">
+            <label>Currency Pair</label>
+            <select id="pairSelect"></select>
+          </div>
+          <div class="field">
+            <label>Account Balance ($) <span id="balVal">$10,000</span></label>
+            <input type="number" id="balanceInput" value="10000" min="100" step="100" />
+          </div>
+          <div class="field">
+            <label>Risk per Trade (%) <span id="riskVal">1.0%</span></label>
+            <input type="range" id="riskInput" min="0.25" max="5" step="0.25" value="1" />
+          </div>
+          <div class="field">
+            <label>Stop-Loss (Pips) <span id="slVal">25 pips</span></label>
+            <input type="range" id="slInput" min="5" max="150" step="5" value="25" />
+          </div>
+          <div class="field">
+            <label>Take-Profit (Pips) <span id="tpVal">50 pips (2.0R)</span></label>
+            <input type="range" id="tpInput" min="10" max="300" step="5" value="50" />
+          </div>
+          <div class="field">
+            <label>Est. Strategy Win Rate <span id="wrVal">48%</span></label>
+            <input type="range" id="wrInput" min="20" max="80" step="1" value="48" />
+          </div>
+          <div class="field">
+            <label>Stochastic Volatility <span id="volVal">Medium (12%)</span></label>
+            <input type="range" id="volInput" min="4" max="30" step="1" value="12" />
+          </div>
+          <div style="display:flex; gap:0.5rem; margin-top:0.85rem;">
+            <button class="btn btn-primary" id="regenChartBtn" type="button" style="flex:1;">New Price Path</button>
+            <button class="btn" id="rerunMcBtn" type="button" style="flex:1;">Run 250 Paths</button>
+          </div>
+        </aside>
 
-    <div class="stats" id="statsBar">Loading pairs...</div>
-    <main class="grid" id="pairsGrid"></main>
+        <div class="panel">
+          <div class="metrics-row" id="calibratedMetrics"></div>
+
+          <h2>2. Stochastic Price Path + Supply/Demand + BoS & Retest</h2>
+          <canvas id="priceCanvas" width="820" height="270"></canvas>
+          <div class="legend">
+            <span><i class="dot" style="background:rgba(244,63,94,0.35);border:1px solid #f43f5e;"></i>Supply Zone</span>
+            <span><i class="dot" style="background:rgba(34,197,94,0.35);border:1px solid #22c55e;"></i>Demand Zone</span>
+            <span><i class="dot" style="background:#38bdf8;"></i>Break of Structure (BoS)</span>
+            <span><i class="dot" style="background:#eab308;"></i>Retest Signal</span>
+          </div>
+
+          <h2>3. Monte Carlo Simulation (250 Randomized Paths × 100 Trades)</h2>
+          <canvas id="mcCanvas" width="820" height="270"></canvas>
+          <div class="legend" id="mcSummary"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 2: FULL DIRECTORY -->
+    <section id="dirView" class="view">
+      <div class="controls">
+        <input type="search" id="searchInput" placeholder="Search symbol, currency, or nickname (e.g. EUR/USD, Yen, Cable)..." />
+        <div class="filters" id="filterGroup">
+          <button class="filter-btn active" type="button" data-category="All">All</button>
+          <button class="filter-btn" type="button" data-category="Major">Majors (7)</button>
+          <button class="filter-btn" type="button" data-category="Minor">Minors (21)</button>
+          <button class="filter-btn" type="button" data-category="Exotic">Exotics (61)</button>
+          <button class="btn" id="exportCsvBtn" type="button">Export CSV</button>
+        </div>
+      </div>
+      <div class="stats" id="statsBar"></div>
+      <main class="grid" id="pairsGrid"></main>
+    </section>
   </div>
 
   <script>
@@ -185,10 +307,15 @@
         "GBP/JPY": "Geppy / Dragon"
       };
 
+      const BASE_PRICES = {
+        "EUR/USD": 1.0850, "USD/JPY": 152.40, "GBP/USD": 1.2680, "USD/CHF": 0.8820,
+        "AUD/USD": 0.6540, "USD/CAD": 1.3910, "NZD/USD": 0.5980, "EUR/GBP": 0.8555,
+        "EUR/JPY": 165.35, "GBP/JPY": 193.20, "AUD/JPY": 99.65, "USD/MXN": 20.15,
+        "USD/ZAR": 18.10, "USD/TRY": 34.50, "USD/CNH": 7.2450
+      };
+
       const RAW_PAIRS = {
-        Major: [
-          "EUR/USD", "USD/JPY", "GBP/USD", "USD/CHF", "AUD/USD", "USD/CAD", "NZD/USD"
-        ],
+        Major: ["EUR/USD", "USD/JPY", "GBP/USD", "USD/CHF", "AUD/USD", "USD/CAD", "NZD/USD"],
         Minor: [
           "EUR/GBP", "EUR/JPY", "EUR/CHF", "EUR/AUD", "EUR/CAD", "EUR/NZD",
           "GBP/JPY", "GBP/CHF", "GBP/AUD", "GBP/CAD", "GBP/NZD",
@@ -202,13 +329,10 @@
           "USD/INR", "USD/KRW", "USD/THB", "USD/ILS", "USD/BRL", "USD/CLP",
           "USD/COP", "USD/TWD", "USD/SAR", "USD/AED",
           "EUR/SEK", "EUR/NOK", "EUR/DKK", "EUR/SGD", "EUR/HKD", "EUR/MXN",
-          "EUR/ZAR", "EUR/TRY", "EUR/PLN", "EUR/HUF", "EUR/CZK", "EUR/CNH",
-          "EUR/ILS",
+          "EUR/ZAR", "EUR/TRY", "EUR/PLN", "EUR/HUF", "EUR/CZK", "EUR/CNH", "EUR/ILS",
           "GBP/SEK", "GBP/NOK", "GBP/DKK", "GBP/SGD", "GBP/HKD", "GBP/MXN",
           "GBP/ZAR", "GBP/TRY", "GBP/PLN",
-          "AUD/SGD", "AUD/HKD", "AUD/CNH",
-          "NZD/SGD", "NZD/HKD",
-          "CAD/SGD", "CAD/HKD",
+          "AUD/SGD", "AUD/HKD", "AUD/CNH", "NZD/SGD", "NZD/HKD", "CAD/SGD", "CAD/HKD",
           "CHF/SEK", "CHF/NOK", "CHF/SGD", "CHF/ZAR", "CHF/TRY",
           "SGD/JPY", "ZAR/JPY", "TRY/JPY", "MXN/JPY", "CNH/JPY", "HKD/JPY"
         ]
@@ -216,108 +340,430 @@
 
       const ALL_PAIRS = Object.entries(RAW_PAIRS).flatMap(function ([category, list]) {
         return list.map(function (symbol) {
-          const parts = symbol.split("/");
-          const base = parts[0];
-          const quote = parts[1];
+          const [base, quote] = symbol.split("/");
+          const isJpy = quote === "JPY";
           return {
             symbol: symbol,
             raw: base + quote,
+            base: base,
+            quote: quote,
             category: category,
-            pip: quote === "JPY" ? "0.01 (2 dec)" : "0.0001 (4 dec)",
+            isJpy: isJpy,
+            pipSize: isJpy ? 0.01 : 0.0001,
+            pipLabel: isJpy ? "0.01 (2 dec)" : "0.0001 (4 dec)",
+            seedPrice: BASE_PRICES[symbol] || (isJpy ? 110.0 : 1.2500),
             nickname: NICKNAMES[symbol] || "",
             description: (CURRENCY_NAMES[base] || base) + " / " + (CURRENCY_NAMES[quote] || quote)
           };
         });
       });
 
+      // Populate pair dropdown
+      const pairSelect = document.getElementById("pairSelect");
+      ALL_PAIRS.forEach(function (p) {
+        const opt = document.createElement("option");
+        opt.value = p.symbol;
+        opt.textContent = p.symbol + " (" + p.category + ")";
+        pairSelect.appendChild(opt);
+      });
+
+      // Tab switching
+      document.querySelectorAll(".tab-btn").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+          document.querySelectorAll(".view").forEach(v => v.classList.remove("active"));
+          btn.classList.add("active");
+          document.getElementById(btn.dataset.tab).classList.add("active");
+        });
+      });
+
+      // Gaussian random helper (Box-Muller)
+      function randn() {
+        let u = 0, v = 0;
+        while (u === 0) u = Math.random();
+        while (v === 0) v = Math.random();
+        return Math.sqrt(-2.0 * Math.log(u)) * Math.cos(2.0 * Math.PI * v);
+      }
+
+      // METHOD 1, 2, 3: Stochastic GBM Candles + Supply/Demand + BoS & Retest
+      function generateAndDrawPriceAction() {
+        const pair = ALL_PAIRS.find(p => p.symbol === pairSelect.value) || ALL_PAIRS[0];
+        const volPct = parseFloat(document.getElementById("volInput").value) / 100;
+        const n = 75;
+        const dt = 1 / 252;
+        const sigma = volPct;
+        const candles = [];
+        let price = pair.seedPrice;
+
+        for (let i = 0; i < n; i++) {
+          const open = price;
+          const shock = sigma * Math.sqrt(dt) * randn();
+          const close = open * Math.exp(-0.5 * sigma * sigma * dt + shock);
+          const wickUp = Math.abs(randn()) * open * sigma * Math.sqrt(dt) * 0.65;
+          const wickDn = Math.abs(randn()) * open * sigma * Math.sqrt(dt) * 0.65;
+          const high = Math.max(open, close) + wickUp;
+          const low = Math.min(open, close) - wickDn;
+          candles.push({ open, high, low, close });
+          price = close;
+        }
+
+        // Detect Supply & Demand zones (strong impulse candle following a small base candle)
+        const zones = [];
+        for (let i = 2; i < n - 3; i++) {
+          const prevBody = Math.abs(candles[i - 1].close - candles[i - 1].open);
+          const currBody = Math.abs(candles[i].close - candles[i].open);
+          if (currBody > prevBody * 2.2) {
+            const isDemand = candles[i].close > candles[i].open;
+            zones.push({
+              type: isDemand ? "demand" : "supply",
+              startIdx: i - 1,
+              top: candles[i - 1].high,
+              bottom: candles[i - 1].low
+            });
+          }
+        }
+
+        // Detect Break of Structure (BoS) + Retest
+        let swingHigh = candles[0].high;
+        let swingHighIdx = 0;
+        let swingLow = candles[0].low;
+        let swingLowIdx = 0;
+        const bosEvents = [];
+        const retests = [];
+
+        for (let i = 4; i < n; i++) {
+          if (candles[i - 2].high > swingHigh) {
+            swingHigh = candles[i - 2].high;
+            swingHighIdx = i - 2;
+          }
+          if (candles[i - 2].low < swingLow) {
+            swingLow = candles[i - 2].low;
+            swingLowIdx = i - 2;
+          }
+          if (candles[i].close > swingHigh && i - swingHighIdx >= 3) {
+            bosEvents.push({ dir: "bull", idx: i, level: swingHigh });
+            // Check future candles for retest of broken level
+            for (let j = i + 1; j < Math.min(n, i + 12); j++) {
+              if (candles[j].low <= swingHigh && candles[j].close >= swingHigh) {
+                retests.push({ dir: "bull", idx: j, price: swingHigh });
+                break;
+              }
+            }
+            swingHigh = candles[i].high;
+            swingHighIdx = i;
+          } else if (candles[i].close < swingLow && i - swingLowIdx >= 3) {
+            bosEvents.push({ dir: "bear", idx: i, level: swingLow });
+            for (let j = i + 1; j < Math.min(n, i + 12); j++) {
+              if (candles[j].high >= swingLow && candles[j].close <= swingLow) {
+                retests.push({ dir: "bear", idx: j, price: swingLow });
+                break;
+              }
+            }
+            swingLow = candles[i].low;
+            swingLowIdx = i;
+          }
+        }
+
+        // Draw on Canvas
+        const canvas = document.getElementById("priceCanvas");
+        const ctx = canvas.getContext("2d");
+        const W = canvas.width, H = canvas.height;
+        ctx.clearRect(0, 0, W, H);
+
+        const padL = 16, padR = 66, padT = 18, padB = 20;
+        const plotW = W - padL - padR;
+        const plotH = H - padT - padB;
+        const minP = Math.min(...candles.map(c => c.low));
+        const maxP = Math.max(...candles.map(c => c.high));
+        const range = (maxP - minP) || pair.pipSize * 10;
+
+        const xOf = idx => padL + (idx / (n - 1)) * plotW;
+        const yOf = p => padT + ((maxP - p) / range) * plotH;
+
+        // Grid & right-axis price ticks
+        ctx.strokeStyle = "#1e293b";
+        ctx.fillStyle = "#94a3b8";
+        ctx.font = "11px monospace";
+        for (let g = 0; g <= 4; g++) {
+          const p = minP + (range * g) / 4;
+          const y = yOf(p);
+          ctx.beginPath();
+          ctx.moveTo(padL, y);
+          ctx.lineTo(W - padR, y);
+          ctx.stroke();
+          ctx.fillText(p.toFixed(pair.isJpy ? 2 : 4), W - padR + 6, y + 4);
+        }
+
+        // Draw Supply & Demand rectangles (limit to latest 4 zones for clarity)
+        zones.slice(-4).forEach(z => {
+          const x1 = xOf(z.startIdx);
+          const y1 = yOf(z.top);
+          const h = Math.max(4, yOf(z.bottom) - y1);
+          ctx.fillStyle = z.type === "demand" ? "rgba(34, 197, 94, 0.16)" : "rgba(244, 63, 94, 0.16)";
+          ctx.fillRect(x1, y1, W - padR - x1, h);
+        });
+
+        // Draw BoS horizontal lines
+        bosEvents.slice(-3).forEach(b => {
+          const y = yOf(b.level);
+          ctx.strokeStyle = "#38bdf8";
+          ctx.setLineDash([4, 3]);
+          ctx.beginPath();
+          ctx.moveTo(xOf(b.idx), y);
+          ctx.lineTo(Math.min(W - padR, xOf(b.idx) + 95), y);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.fillStyle = "#38bdf8";
+          ctx.fillText("BoS", xOf(b.idx) + 4, y - 4);
+        });
+
+        // Draw Candlesticks
+        const barW = Math.max(3, (plotW / n) * 0.62);
+        candles.forEach((c, i) => {
+          const x = xOf(i);
+          const isUp = c.close >= c.open;
+          ctx.strokeStyle = isUp ? "#22c55e" : "#f43f5e";
+          ctx.fillStyle = isUp ? "#22c55e" : "#f43f5e";
+          ctx.beginPath();
+          ctx.moveTo(x, yOf(c.high));
+          ctx.lineTo(x, yOf(c.low));
+          ctx.stroke();
+          const top = yOf(Math.max(c.open, c.close));
+          const height = Math.max(2, yOf(Math.min(c.open, c.close)) - top);
+          ctx.fillRect(x - barW / 2, top, barW, height);
+        });
+
+        // Draw Retest markers
+        retests.forEach(r => {
+          const x = xOf(r.idx);
+          const y = yOf(r.price);
+          ctx.fillStyle = "#eab308";
+          ctx.beginPath();
+          ctx.arc(x, y, 5, 0, Math.PI * 2);
+          ctx.fill();
+        });
+      }
+
+      // METHOD 4 & 5: Parameter Calibration + Monte Carlo Simulation
+      function runCalibrationAndMonteCarlo() {
+        const pair = ALL_PAIRS.find(p => p.symbol === pairSelect.value) || ALL_PAIRS[0];
+        const balance = Math.max(100, parseFloat(document.getElementById("balanceInput").value) || 10000);
+        const riskPct = parseFloat(document.getElementById("riskInput").value);
+        const slPips = parseFloat(document.getElementById("slInput").value);
+        const tpPips = parseFloat(document.getElementById("tpInput").value);
+        const winRate = parseFloat(document.getElementById("wrInput").value) / 100;
+        const vol = document.getElementById("volInput").value;
+
+        const rr = tpPips / slPips;
+        const riskDollars = balance * (riskPct / 100);
+        // Approximate standard lot pip value ($10/pip for USD quote, ~$6.60 for JPY quote)
+        const stdPipVal = pair.isJpy ? (1000 / pair.seedPrice) : 10;
+        const lotSize = riskDollars / (slPips * stdPipVal);
+        const expectancyR = (winRate * rr) - (1 - winRate);
+
+        document.getElementById("balVal").textContent = "$" + balance.toLocaleString();
+        document.getElementById("riskVal").textContent = riskPct.toFixed(2) + "% ($" + riskDollars.toFixed(0) + ")";
+        document.getElementById("slVal").textContent = slPips + " pips";
+        document.getElementById("tpVal").textContent = tpPips + " pips (" + rr.toFixed(2) + "R)";
+        document.getElementById("wrVal").textContent = Math.round(winRate * 100) + "%";
+        document.getElementById("volVal").textContent = vol + "%";
+
+        document.getElementById("calibratedMetrics").innerHTML =
+          '<div class="metric-box"><div class="k">Calibrated Lot Size</div><div class="v">' + lotSize.toFixed(2) + ' lots</div></div>' +
+          '<div class="metric-box"><div class="k">Risk / Reward</div><div class="v">1 : ' + rr.toFixed(2) + '</div></div>' +
+          '<div class="metric-box"><div class="k">Expectancy / Trade</div><div class="v" style="color:' + (expectancyR >= 0 ? '#22c55e' : '#f43f5e') + ';">' + (expectancyR >= 0 ? '+' : '') + expectancyR.toFixed(2) + 'R</div></div>' +
+          '<div class="metric-box"><div class="k">Pip Precision</div><div class="v">' + pair.pipSize + '</div></div>';
+
+        // Run 250 Monte Carlo paths over 100 trades
+        const numPaths = 250;
+        const numTrades = 100;
+        const paths = [];
+        let maxDrawdowns = [];
+
+        for (let p = 0; p < numPaths; p++) {
+          let eq = balance;
+          let peak = balance;
+          let maxDd = 0;
+          const curve = [eq];
+          for (let t = 0; t < numTrades; t++) {
+            const riskAmt = eq * (riskPct / 100);
+            if (Math.random() < winRate) {
+              eq += riskAmt * rr;
+            } else {
+              eq -= riskAmt;
+            }
+            if (eq > peak) peak = eq;
+            const dd = (peak - eq) / peak;
+            if (dd > maxDd) maxDd = dd;
+            curve.push(eq);
+          }
+          paths.push(curve);
+          maxDrawdowns.push(maxDd);
+        }
+
+        paths.sort((a, b) => a[numTrades] - b[numTrades]);
+        const p10 = paths[Math.floor(numPaths * 0.10)];
+        const p50 = paths[Math.floor(numPaths * 0.50)];
+        const p90 = paths[Math.floor(numPaths * 0.90)];
+        const avgMaxDd = (maxDrawdowns.reduce((s, v) => s + v, 0) / numPaths) * 100;
+        const profitablePct = (paths.filter(c => c[numTrades] > balance).length / numPaths) * 100;
+
+        // Draw Monte Carlo Canvas
+        const canvas = document.getElementById("mcCanvas");
+        const ctx = canvas.getContext("2d");
+        const W = canvas.width, H = canvas.height;
+        ctx.clearRect(0, 0, W, H);
+
+        const padL = 16, padR = 72, padT = 18, padB = 20;
+        const plotW = W - padL - padR;
+        const plotH = H - padT - padB;
+        const allVals = p10.concat(p90);
+        const minEq = Math.min(...allVals) * 0.95;
+        const maxEq = Math.max(...allVals) * 1.05;
+        const eqRange = (maxEq - minEq) || 1;
+
+        const xOf = t => padL + (t / numTrades) * plotW;
+        const yOf = v => padT + ((maxEq - v) / eqRange) * plotH;
+
+        // Grid
+        ctx.strokeStyle = "#1e293b";
+        ctx.fillStyle = "#94a3b8";
+        ctx.font = "11px monospace";
+        for (let g = 0; g <= 4; g++) {
+          const val = minEq + (eqRange * g) / 4;
+          const y = yOf(val);
+          ctx.beginPath();
+          ctx.moveTo(padL, y);
+          ctx.lineTo(W - padR, y);
+          ctx.stroke();
+          ctx.fillText("$" + Math.round(val).toLocaleString(), W - padR + 6, y + 4);
+        }
+
+        // Faint background paths (sample 45 paths)
+        ctx.lineWidth = 1;
+        ctx.strokeStyle = "rgba(148, 163, 184, 0.14)";
+        for (let i = 0; i < numPaths; i += 5) {
+          ctx.beginPath();
+          paths[i].forEach((v, t) => t === 0 ? ctx.moveTo(xOf(t), yOf(v)) : ctx.lineTo(xOf(t), yOf(v)));
+          ctx.stroke();
+        }
+
+        // Highlight P10, P50, P90 curves
+        function drawCurve(curve, color, width) {
+          ctx.lineWidth = width;
+          ctx.strokeStyle = color;
+          ctx.beginPath();
+          curve.forEach((v, t) => t === 0 ? ctx.moveTo(xOf(t), yOf(v)) : ctx.lineTo(xOf(t), yOf(v)));
+          ctx.stroke();
+        }
+        drawCurve(p10, "#f43f5e", 2);
+        drawCurve(p50, "#38bdf8", 2.5);
+        drawCurve(p90, "#22c55e", 2);
+
+        document.getElementById("mcSummary").innerHTML =
+          '<span><i class="dot" style="background:#22c55e;"></i>90th Pct: $' + Math.round(p90[numTrades]).toLocaleString() + '</span>' +
+          '<span><i class="dot" style="background:#38bdf8;"></i>Median: $' + Math.round(p50[numTrades]).toLocaleString() + '</span>' +
+          '<span><i class="dot" style="background:#f43f5e;"></i>10th Pct: $' + Math.round(p10[numTrades]).toLocaleString() + '</span>' +
+          '<span>Profitable Paths: <strong style="color:#f8fafc;">' + profitablePct.toFixed(0) + '%</strong></span>' +
+          '<span>Avg Max Drawdown: <strong style="color:#f8fafc;">' + avgMaxDd.toFixed(1) + '%</strong></span>';
+      }
+
+      // Bind Quant Lab inputs
+      ["balanceInput", "riskInput", "slInput", "tpInput", "wrInput"].forEach(id => {
+        document.getElementById(id).addEventListener("input", runCalibrationAndMonteCarlo);
+      });
+      document.getElementById("volInput").addEventListener("input", () => {
+        runCalibrationAndMonteCarlo();
+        generateAndDrawPriceAction();
+      });
+      pairSelect.addEventListener("change", () => {
+        runCalibrationAndMonteCarlo();
+        generateAndDrawPriceAction();
+      });
+      document.getElementById("regenChartBtn").addEventListener("click", generateAndDrawPriceAction);
+      document.getElementById("rerunMcBtn").addEventListener("click", runCalibrationAndMonteCarlo);
+
+      // Directory view logic
       let activeCategory = "All";
       let searchQuery = "";
-
       const grid = document.getElementById("pairsGrid");
       const statsBar = document.getElementById("statsBar");
-      const searchInput = document.getElementById("searchInput");
 
       function getFiltered() {
         const q = searchQuery.trim().toLowerCase();
-        return ALL_PAIRS.filter(function (p) {
+        return ALL_PAIRS.filter(p => {
           const matchCat = activeCategory === "All" || p.category === activeCategory;
-          const matchText = !q ||
-            p.symbol.toLowerCase().includes(q) ||
-            p.raw.toLowerCase().includes(q) ||
-            p.description.toLowerCase().includes(q) ||
-            p.nickname.toLowerCase().includes(q);
+          const matchText = !q || p.symbol.toLowerCase().includes(q) || p.raw.toLowerCase().includes(q) ||
+            p.description.toLowerCase().includes(q) || p.nickname.toLowerCase().includes(q);
           return matchCat && matchText;
         });
       }
 
-      function render() {
+      function renderDirectory() {
         const items = getFiltered();
         statsBar.textContent = "Showing " + items.length + " of " + ALL_PAIRS.length + " currency pairs";
-
-        if (!items.length) {
-          grid.innerHTML = '<div class="empty">No matching currency pairs found.</div>';
-          return;
-        }
-
-        grid.innerHTML = items.map(function (p) {
-          return (
-            '<article class="card">' +
-              '<div>' +
-                '<div class="card-top">' +
-                  '<span class="symbol">' + p.symbol + '</span>' +
-                  '<span class="badge ' + p.category + '">' + p.category + '</span>' +
-                '</div>' +
-                '<div class="name">' + p.description + '</div>' +
-                (p.nickname ? '<div class="name" style="color:#38bdf8;margin-top:2px;">Nickname: ' + p.nickname + '</div>' : '') +
+        grid.innerHTML = items.map(p =>
+          '<article class="card">' +
+            '<div>' +
+              '<div class="card-top"><span class="symbol">' + p.symbol + '</span><span class="badge ' + p.category + '">' + p.category + '</span></div>' +
+              '<div class="name">' + p.description + '</div>' +
+              (p.nickname ? '<div class="name" style="color:#38bdf8;margin-top:2px;">Nickname: ' + p.nickname + '</div>' : '') +
+            '</div>' +
+            '<div class="meta">' +
+              '<span>Pip: ' + p.pipLabel + '</span>' +
+              '<div class="card-actions">' +
+                '<button class="mini-btn" type="button" data-sim="' + p.symbol + '">Simulate</button>' +
+                '<button class="mini-btn" type="button" data-copy="' + p.raw + '">Copy</button>' +
               '</div>' +
-              '<div class="meta">' +
-                '<span>Pip: ' + p.pip + '</span>' +
-                '<button class="copy-btn" type="button" data-copy="' + p.raw + '">Copy ' + p.raw + '</button>' +
-              '</div>' +
-            '</article>'
-          );
-        }).join("");
+            '</div>' +
+          '</article>'
+        ).join("");
       }
 
       grid.addEventListener("click", function (e) {
-        const btn = e.target.closest(".copy-btn");
-        if (!btn) return;
-        const text = btn.getAttribute("data-copy");
-        navigator.clipboard.writeText(text);
-        const orig = btn.textContent;
-        btn.textContent = "Copied!";
-        setTimeout(function () { btn.textContent = orig; }, 1000);
+        const copyBtn = e.target.closest("[data-copy]");
+        if (copyBtn) {
+          navigator.clipboard.writeText(copyBtn.getAttribute("data-copy"));
+          copyBtn.textContent = "Copied!";
+          setTimeout(() => { copyBtn.textContent = "Copy"; }, 900);
+          return;
+        }
+        const simBtn = e.target.closest("[data-sim]");
+        if (simBtn) {
+          pairSelect.value = simBtn.getAttribute("data-sim");
+          document.querySelector('[data-tab="labView"]').click();
+          runCalibrationAndMonteCarlo();
+          generateAndDrawPriceAction();
+        }
       });
 
       document.getElementById("filterGroup").addEventListener("click", function (e) {
         if (!e.target.matches(".filter-btn")) return;
-        document.querySelectorAll(".filter-btn").forEach(function (b) { b.classList.remove("active"); });
+        document.querySelectorAll(".filter-btn").forEach(b => b.classList.remove("active"));
         e.target.classList.add("active");
         activeCategory = e.target.dataset.category;
-        render();
+        renderDirectory();
       });
 
-      searchInput.addEventListener("input", function (e) {
+      document.getElementById("searchInput").addEventListener("input", e => {
         searchQuery = e.target.value;
-        render();
+        renderDirectory();
       });
 
       document.getElementById("exportCsvBtn").addEventListener("click", function () {
         const rows = [["Symbol", "Ticker", "Category", "Description", "Pip Size", "Nickname"]];
-        getFiltered().forEach(function (p) {
-          rows.push([p.symbol, p.raw, p.category, p.description, p.pip, p.nickname]);
-        });
-        const csv = rows.map(function (r) {
-          return r.map(function (v) { return '"' + v + '"'; }).join(",");
-        }).join("\n");
-        const blob = new Blob([csv], { type: "text/csv" });
+        getFiltered().forEach(p => rows.push([p.symbol, p.raw, p.category, p.description, p.pipLabel, p.nickname]));
+        const csv = rows.map(r => r.map(v => '"' + v + '"').join(",")).join("\n");
         const a = document.createElement("a");
-        a.href = URL.createObjectURL(blob);
+        a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
         a.download = "forex-pairs.csv";
         a.click();
       });
 
-      render();
+      // Initialize both views
+      runCalibrationAndMonteCarlo();
+      generateAndDrawPriceAction();
+      renderDirectory();
     });
   </script>
 </body>
