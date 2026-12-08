@@ -954,7 +954,25 @@
         runCalibrationAndMonteCarlo();
         generateAndDrawPriceAction();
       });
-      document.getElementById("regenChartBtn").addEventListener("click", generateAndDrawPriceAction);
+      document.getElementById("regenChartBtn").addEventListener("click", async function () {
+        const btn = this;
+        const pair = ALL_PAIRS.find(p => p.symbol === pairSelect.value) || ALL_PAIRS[0];
+        btn.disabled = true;
+        btn.textContent = "Reloading...";
+        delete histCache[pair.symbol];          // force fresh prices instead of the cached copy
+        await loadLive();
+        runCalibrationAndMonteCarlo();
+        await generateAndDrawPriceAction();
+        renderDirectory();
+        btn.disabled = false;
+        btn.textContent = "Updated " + new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+        setTimeout(updateReloadLabel, 2500);
+      });
+      function updateReloadLabel() {
+        document.getElementById("regenChartBtn").textContent =
+          document.getElementById("modeSelect").value === "sim" ? "New Random Path" : "Reload Chart";
+      }
+      document.getElementById("modeSelect").addEventListener("change", updateReloadLabel);
       document.getElementById("btRunBtn").addEventListener("click", runBacktest);
       SAVE_IDS.concat(["pairSelect"]).forEach(id => document.getElementById(id).addEventListener("change", () => {
         saveInputs();
@@ -1045,6 +1063,7 @@
 
       // Initialize both views, then refresh with live rates
       restoreInputs();
+      updateReloadLabel();
       runCalibrationAndMonteCarlo();
       renderDirectory();
       loadLive().then(() => {
