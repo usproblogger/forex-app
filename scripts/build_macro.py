@@ -135,7 +135,7 @@ def gauge(item):
         if prev and abs(last / prev - 1) > 0.2:   # thin series (iron ore) can have gaps
             prev = None
         return name, {"symbol": sym, "last": sig(last), "change_pct_1d": round((last / prev - 1) * 100, 2) if prev else None,
-                      "change_pct_20d": round((last / closes[-21] - 1) * 100, 2) if len(closes) > 21 else None}
+                      "change_pct_20d": round((last / closes[-21] - 1) * 100, 2) if len(closes) > 21 and abs(last / closes[-21] - 1) < 0.4 else None}
     except Exception as e:
         print("gauge failed", name, e); return name, None
 with ThreadPoolExecutor(max_workers=7) as ex:
