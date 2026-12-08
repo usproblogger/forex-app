@@ -553,15 +553,34 @@
         (S.watch_levels || []).forEach(w => { h += '<p class="bt-note" style="color:#eab308;">Intervention watch ' + w.level + ': ' + esc(w.why) + ' (' + (w.distance_pips > 0 ? w.distance_pips + " pips away" : "price is " + Math.abs(w.distance_pips) + " pips beyond it") + ').</p>'; });
         const mc = S.most_correlated_60d || [];
         if (mc.length) h += '<p class="bt-note"><b>Moves with (60 days).</b> ' + mc.map(x => x.pair + " " + (x.corr > 0 ? "+" : "") + x.corr).join(", ") + '. Above 0.7, a trade in both is close to the same bet; below −0.7, the opposite direction is.</p>';
-        h += '<p class="bt-note">Retail long/short % is not connected yet (needs a Myfxbook or IG API login).</p>';
+        const rs = S.retail_sentiment;
+        h += rs ? '<p class="bt-note"><b>Retail crowd.</b> ' + rs.long_pct + '% long, ' + rs.short_pct + '% short' + (rs.contrarian !== "none" ? ' → contrarian lean: <b>' + rs.contrarian + '</b>' : ' (no strong lean)') + '. Source: ' + esc(rs.source) + '.</p>'
+                : '<p class="bt-note">Retail long/short is only published for the 14 most traded pairs.</p>';
+        if (S.generated_chicago) h += '<p class="bt-note" style="opacity:.7">Snapshot ' + esc(S.generated_chicago) + '.</p>';
         mb.innerHTML = h;
         let t = "";
-        const wf = S.walk_forward_daily;
-        if (wf && wf.windows && wf.windows.length) {
-          const o = wf.out_of_sample_total;
-          t += '<p class="bt-note"><b>Walk-forward, daily since ' + esc(S.daily_history_from) + '.</b> Best stop/target picked on 2 years, then traded blind the next year, after spread and rollover. Out-of-sample: ' + o.trades + ' trades, ' + (o.win_rate == null ? "n/a" : Math.round(o.win_rate * 100) + "%") + ' wins, ' + (o.net_r > 0 ? "+" : "") + o.net_r + 'R total.</p>';
-          t += '<table class="bt-table"><thead><tr><th>Test year</th><th>Stop/Target</th><th>Trades</th><th>Win</th><th>Net R</th></tr></thead><tbody>' +
-            wf.windows.map(w => '<tr><td>' + w.test_year_from.slice(0, 4) + '</td><td>' + w.chosen_stop + '/' + w.chosen_target + '</td><td>' + (w.out_of_sample.trades || 0) + '</td><td>' + (w.out_of_sample.win_rate == null ? "–" : Math.round(w.out_of_sample.win_rate * 100) + "%") + '</td><td>' + (w.out_of_sample.net_r == null ? "–" : w.out_of_sample.net_r) + '</td></tr>').join("") + '</tbody></table>';
+        const SD = S.strategies_daily;
+        const nm = { bos_retest: "BoS retest", trend_pullback: "Trend pullback (20/50)", mean_reversion: "RSI 25/75 fade", carry: "Carry + trend" };
+        const pc = x => x == null ? "–" : Math.round(x * 100) + "%";
+        if (SD) {
+          const best = SD.best_strategy_now;
+          t += '<p class="bt-note"><b>Best strategy now:</b> ' + (best ? nm[best.name] + ' (+' + best.out_of_sample.net_r + 'R out-of-sample)' : 'none, nothing made money out-of-sample') + '. Daily since ' + esc(S.daily_history_from) + '; stops 1×, 1.5×, 2× ATR, target 2× stop, after spread and rollover.</p>';
+          t += '<table class="bt-table"><thead><tr><th>Strategy</th><th>OOS trades</th><th>Win</th><th>Net R</th><th>Worst streak</th><th>Max DD (R)</th><th>Last 1y 1/1.5/2×ATR</th></tr></thead><tbody>' +
+            Object.entries(SD.strategies).map(([k, v]) => {
+              if (v.walk_forward) { const o = v.walk_forward.out_of_sample, l = v.by_stop_last_1y;
+                return '<tr><td>' + nm[k] + '</td><td>' + o.trades + '</td><td>' + pc(o.win_rate) + '</td><td>' + o.net_r + '</td><td>' + o.max_losing_streak + '</td><td>' + o.max_drawdown_r_worst_year + '</td><td>' + ["1.0", "1.5", "2.0"].map(x => (l[x + "xATR"] || {}).net_r ?? "–").join(" / ") + '</td></tr>'; }
+              if (v.by_stop_last_2y) { const l = v.by_stop_last_2y, m = l["1.5xATR"] || {};
+                return '<tr><td>' + nm[k] + ' (' + v.side + ', 2y only)</td><td>' + (m.trades || 0) + '</td><td>' + pc(m.win_rate) + '</td><td>' + (m.net_r ?? "–") + '</td><td>' + (m.max_losing_streak ?? "–") + '</td><td>' + (m.max_drawdown_r ?? "–") + '</td><td>' + ["1.0", "1.5", "2.0"].map(x => (l[x + "xATR"] || {}).net_r ?? "–").join(" / ") + '</td></tr>'; }
+              return '<tr><td>' + nm[k] + '</td><td colspan="6">' + esc(v.note || "") + '</td></tr>';
+            }).join("") + '</tbody></table><div class="legend">OOS = walk-forward: stop size picked on 2 years, traded blind the next year. Carry uses today\'s rate gap, so it is tested on 2 years only.</div>';
+        }
+        const ER = (S.event_reactions || {}).events || {};
+        const ek = Object.keys(ER);
+        if (ek.length) {
+          t += '<p class="bt-note" style="margin-top:0.6rem;"><b>Event reactions</b> (avg pips from just before the release; + = pair up). Beat = actual above forecast.</p>';
+          t += '<table class="bt-table"><thead><tr><th>Event</th><th>Beat 1h / 24h</th><th>As expected 1h / 24h</th><th>Missed 1h / 24h</th></tr></thead><tbody>' +
+            ek.map(k => { const sm = ER[k].summary; const c = g => sm[g]["1h"].n ? sm[g]["1h"].avg_pips + " / " + (sm[g]["24h"].avg_pips ?? "–") + " (" + sm[g]["1h"].n + ")" : "–";
+              return '<tr><td>' + esc(ER[k].label) + '</td><td>' + c("above") + '</td><td>' + c("as expected") + '</td><td>' + c("below") + '</td></tr>'; }).join("") + '</tbody></table><div class="legend">Last 16 of each within the 2 years of hourly data; (n) = how many.</div>';
         }
         const ss = S.sessions_1h;
         if (ss) {

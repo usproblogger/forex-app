@@ -188,6 +188,24 @@ if due("news", 2 * 3600):
                          "currencies": news}
         stamps["news"] = int(NOW)
 
+# ---------- retail sentiment (FXSSI quick-sentiment board: average across ~9 retail brokers incl. Myfxbook, OANDA, Dukascopy) ----------
+if due("retail", 1800):
+    try:
+        page = get("https://fxssi.com/tools/current-ratio")
+        ret = {}
+        for m in re.finditer(r'class="symbol">([A-Z]{6})</div>\s*<div class="ratio">\s*<div class="ratio-bar-left"\s*style="width:\s*([\d.]+)%', page):
+            sym = m.group(1)[:3] + "/" + m.group(1)[3:]
+            if sym not in ret:
+                lp = float(m.group(2))
+                ret[sym] = {"long_pct": lp, "short_pct": round(100 - lp, 1),
+                            "contrarian": "sell" if lp >= 60 else "buy" if lp <= 40 else "none"}
+        if ret:
+            macro["retail"] = {"as_of": int(NOW), "source": "FXSSI (average of retail brokers)",
+                               "note": "Contrarian: crowd 60%+ long = bearish lean, 60%+ short = bullish lean.", "pairs": ret}
+            stamps["retail"] = int(NOW)
+    except Exception as e:
+        print("retail failed", e)
+
 macro["updated"] = int(NOW)
 json.dump(macro, open(mpath, "w"), separators=(",", ":"))
 

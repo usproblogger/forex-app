@@ -31,7 +31,9 @@ jobs:
       - name: Macro data (rates, 2y yields, rate odds, risk gauges, news, 2y hourly candles)
         run: python scripts/build_macro.py
       - name: Build per-pair snapshots
-        run: python scripts/build_snapshot.py
+        run: |
+          python scripts/event_history.py || true
+          python scripts/build_snapshot.py
       - name: Open a GitHub issue for any price alert that triggered (data/alerts.json)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

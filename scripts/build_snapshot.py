@@ -10,6 +10,11 @@ Adds to out/:
 import json, os, time, math, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
+import sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import strategies
+CHI = ZoneInfo("America/Chicago")
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "out")
@@ -312,14 +317,21 @@ try:
 except Exception:
     FIRED_OLD = {}
 fired_now = []
+try:
+    EVH = json.load(open(os.path.join(OUT, "event_history.json")))["events"]
+except Exception:
+    try:
+        EVH = json.load(open(os.path.join(ROOT, "data", "event_history.json")))["events"]
+    except Exception:
+        EVH = {}
 
-summary = []
+summary = []; dropped = []
 for sym in pairs:
     base, quote = sym.split("/")
     pip = 0.01 if quote == "JPY" else 0.0001
     lp = live["pairs"][sym]
     price = lp["price"]
-    snap = {"pair": sym, "generated": int(NOW), "price": price, "price_time": lp.get("time"),
+    snap = {"pair": sym, "generated": int(NOW), "generated_chicago": datetime.fromtimestamp(NOW, CHI).strftime("%Y-%m-%d %H:%M %Z"), "price": price, "price_time": lp.get("time"),
             "change_pct_today": round((price / lp["prevClose"] - 1) * 100, 3) if lp.get("prevClose") else None}
     dpath = os.path.join(OUT, "daily", sym.replace("/", "") + ".json")
     ipath = os.path.join(OUT, "intraday", sym.replace("/", "") + ".json")
@@ -365,12 +377,47 @@ for sym in pairs:
             "resistance": res_lv, "support": sup_lv,
             "last_bos_daily": {"direction": last_bos[0], "date": datetime.fromtimestamp(dc[last_bos[1]]["t"], timezone.utc).strftime("%Y-%m-%d"),
                                "level": sig(last_bos[2])} if last_bos else None,
-            "backtest_daily_1y": {"stop_pips": 25, "target_pips": 50, "spread_pips_included": spread or 0, "rollover_included": cost.get("rollover_long") is not None,
-                                  **(backtest(dc[-252:], pip, 25, 50, spread or 0, cost.get("rollover_long"), cost.get("rollover_short"), upq) or {"trades": 0})},
+
         })
+    rb0, rq0 = mget("rates", base), mget("rates", quote)
+    gap = (rb0["rate"] - rq0["rate"]) if rb0 and rq0 else 0
+    carry_dir = 1 if gap >= 0.25 else -1 if gap <= -0.25 else 0
     if dc_all:
-        snap["walk_forward_daily"] = walk_forward(dc_all, pip, spread or 0, cost.get("rollover_long"), cost.get("rollover_short"), upq)
+        _, rt_all, _, _ = structure(dc_all)
+        snap["strategies_daily"] = strategies.run_all(dc_all, pip, spread or 0, cost.get("rollover_long"), cost.get("rollover_short"), upq, rt_all, carry_dir)
+        snap["best_strategy_now"] = (snap["strategies_daily"] or {}).get("best_strategy_now")
         snap["daily_history_from"] = datetime.fromtimestamp(dc_all[0]["t"], timezone.utc).strftime("%Y-%m-%d")
+    # event reactions (1h and 24h after each event, from the 2-year hourly candles)
+    if hc2y:
+        reac = {}
+        tl = [x["t"] for x in hc2y]
+        import bisect
+        for key, ev in EVH.items():
+            if ev["currency"] not in (base, quote):
+                continue
+            rows = []
+            for o in ev["occurrences"][-16:]:
+                i0 = bisect.bisect_right(tl, o["time"] - 3600) - 1   # last full hour that closed before the release
+                if i0 < 1 or tl[i0] < o["time"] - 4 * 3600:
+                    continue
+                p0 = hc2y[i0]["c"]
+                def after(h):
+                    j = bisect.bisect_left(tl, o["time"] + h * 3600)
+                    return hc2y[j]["c"] if j < len(hc2y) and tl[j] - (o["time"] + h * 3600) < 4 * 3600 else None
+                a1, a24 = after(1), after(24)
+                rows.append({"date": datetime.fromtimestamp(o["time"], CHI).strftime("%Y-%m-%d %H:%M CT"), "actual": o["actual"], "forecast": o["forecast"],
+                             "vs_forecast": o["vs_forecast"], "move_1h_pips": pips(a1 - p0, pip) if a1 else None,
+                             "move_24h_pips": pips(a24 - p0, pip) if a24 else None})
+            def avg(rs, f):
+                v = [r[f] for r in rs if r[f] is not None]
+                return {"n": len(v), "avg_pips": round(sum(v) / len(v), 1) if v else None, "avg_abs_pips": round(sum(abs(x) for x in v) / len(v), 1) if v else None}
+            if rows:
+                reac[key] = {"label": ev["label"], "events": rows,
+                             "summary": {g: {"1h": avg([r for r in rows if r["vs_forecast"] == g], "move_1h_pips"), "24h": avg([r for r in rows if r["vs_forecast"] == g], "move_24h_pips")}
+                                         for g in ("above", "below", "as expected")}}
+        snap["event_reactions"] = {"note": "Pips moved in " + sym + " from just before the release. 'above' = actual beat forecast (for rate decisions: a bigger hike/smaller cut than expected). Hourly data covers about 2 years, so fewer than 16 events may show.", "events": reac}
+    rt = MACRO.get("retail", {}).get("pairs", {}).get(sym)
+    snap["retail_sentiment"] = {**rt, "source": MACRO["retail"]["source"]} if rt else None
     if hc2y:
         snap["sessions_1h"] = hourly_stats(hc2y, pip, spread)
     # rates, yields, odds, news, gauges
@@ -420,7 +467,12 @@ for sym in pairs:
     snap["news_lock"] = {"active": bool(hi), "rule": "No new trades within 1 hour of high-impact news",
                          "event": hi[0]["title"] if hi else None}
     json.dump(snap, open(os.path.join(OUT, "snapshot", sym.replace("/", "") + ".json"), "w"), separators=(",", ":"))
-    summary.append({"pair": sym, "price": price, "trend_daily": snap.get("trend", {}).get("daily"),
+    if spread is None or snap.get("trend", {}).get("daily") is None:
+        dropped.append(sym)
+        continue
+    bs = snap.get("best_strategy_now")
+    rs_ = snap.get("retail_sentiment")
+    summary.append({"pair": sym, "best_strategy": bs["name"] if bs else None, "retail_long_pct": rs_["long_pct"] if rs_ else None, "price": price, "trend_daily": snap.get("trend", {}).get("daily"),
                     "atr_daily_pips": snap.get("atr14_pips", {}).get("daily"), "spread": spread,
                     "cot_bias": bias["score"] if bias else None,
                     "trend_4h": snap.get("trend", {}).get("4h"), "rate_diff": snap["rates"]["policy_diff"],
@@ -430,5 +482,6 @@ for sym in pairs:
                                               for e in upcoming if e["impact"] == "High"), None)})
 json.dump(FIRED_OLD, open(os.path.join(OUT, "alerts_state.json"), "w"))
 json.dump({"generated": int(NOW), "fired": fired_now}, open(os.path.join(OUT, "alerts_fired.json"), "w"))
-json.dump({"generated": int(NOW), "pairs": summary}, open(os.path.join(OUT, "snapshot", "index.json"), "w"), separators=(",", ":"))
+json.dump({"generated": int(NOW), "generated_chicago": datetime.fromtimestamp(NOW, CHI).strftime("%Y-%m-%d %H:%M %Z"),
+           "note": "Only pairs FOREX.com offers (with a spread) and with daily trend data. Dropped: " + ", ".join(dropped), "pairs": summary}, open(os.path.join(OUT, "snapshot", "index.json"), "w"), separators=(",", ":"))
 print("snapshots:", len(summary))
