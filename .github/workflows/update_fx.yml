@@ -7,6 +7,7 @@ on:
 
 permissions:
   contents: write
+  issues: write
 
 concurrency:
   group: fx-data
@@ -27,8 +28,22 @@ jobs:
           git reset -q
       - name: Fetch prices
         run: python scripts/fetch_fx.py
+      - name: Macro data (rates, 2y yields, rate odds, risk gauges, news, 2y hourly candles)
+        run: python scripts/build_macro.py
       - name: Build per-pair snapshots
         run: python scripts/build_snapshot.py
+      - name: Open a GitHub issue for any price alert that triggered (data/alerts.json)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python - <<'PY'
+          import json, subprocess
+          f = json.load(open("out/alerts_fired.json")).get("fired", [])
+          for a in f:
+              side = f"above {a['above']}" if a.get("above") is not None else f"below {a['below']}"
+              title = f"Price alert: {a['pair']} {side} (now {a['price']})"
+              subprocess.run(["gh", "issue", "create", "--title", title, "--body", (a.get("note") or "") + "\n\nSet in data/alerts.json."], check=False)
+          PY
       - name: Publish to data branch (one commit, overwritten each time so the repo stays small)
         run: |
           cd out

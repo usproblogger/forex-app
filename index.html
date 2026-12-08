@@ -307,6 +307,47 @@
           <h2>4. Monte Carlo Simulation (250 Randomized Paths × 100 Trades)</h2>
           <canvas id="mcCanvas" width="820" height="270"></canvas>
           <div class="legend" id="mcSummary"></div>
+
+          <h2>5. Rates, Sentiment &amp; Risk</h2>
+          <div class="bt-box" id="macroBox"><p class="bt-note">Loading snapshot…</p></div>
+
+          <h2>6. Longer Tests: Walk-Forward &amp; Sessions</h2>
+          <div class="bt-box" id="testsBox"><p class="bt-note">Loading…</p></div>
+
+          <h2>7. Position Size</h2>
+          <div class="bt-box">
+            <div class="bt-grid">
+              <div><div class="k">Account</div><div class="v"><input type="number" id="psBal" step="10" style="width:7rem"></div></div>
+              <div><div class="k">Risk %</div><div class="v"><input type="number" id="psRisk" value="1" step="0.25" style="width:5rem"></div></div>
+              <div><div class="k">Stop (pips)</div><div class="v"><input type="number" id="psStop" value="25" step="1" style="width:5rem"></div></div>
+            </div>
+            <p class="bt-note" id="psOut"></p>
+          </div>
+
+          <h2>8. Trade Journal</h2>
+          <div class="bt-box">
+            <div class="bt-grid">
+              <div><div class="k">Side</div><div class="v"><select id="jSide"><option>Buy</option><option>Sell</option></select></div></div>
+              <div><div class="k">Entry</div><div class="v"><input type="number" id="jEntry" step="any" style="width:6rem"></div></div>
+              <div><div class="k">Stop</div><div class="v"><input type="number" id="jStop" step="any" style="width:6rem"></div></div>
+              <div><div class="k">Exit</div><div class="v"><input type="number" id="jExit" step="any" style="width:6rem"></div></div>
+            </div>
+            <input type="text" id="jReason" placeholder="Reason for the trade" style="width:100%;margin:0.4rem 0;">
+            <div style="display:flex;gap:0.5rem;"><button class="btn btn-primary" id="jAdd" type="button">Add trade</button><button class="btn" id="jCsv" type="button">Export CSV</button></div>
+            <div id="jList"></div>
+          </div>
+
+          <h2>9. Price Alerts &amp; Correlation</h2>
+          <div class="bt-box">
+            <div style="display:flex;gap:0.5rem;align-items:center;flex-wrap:wrap;">
+              <select id="aDir"><option value="above">Above</option><option value="below">Below</option></select>
+              <input type="number" id="aLevel" step="any" style="width:7rem">
+              <button class="btn" id="aAdd" type="button">Add alert</button>
+            </div>
+            <p class="bt-note">Alerts here ring while this page is open (checked every minute). For alerts when the page is closed, ask Hark to add the level to the repo's alert list; a GitHub issue notifies you.</p>
+            <div id="aList"></div>
+            <div id="corrBox" style="margin-top:0.6rem;"></div>
+          </div>
         </div>
       </div>
     </section>
@@ -468,6 +509,147 @@
         const cur = [pair.base, pair.quote].map(c => c === "CNH" ? "CNY" : c);
         return CALENDAR.filter(e => cur.includes(e.currency));
       }
+
+      // ---------- snapshot-driven sections ----------
+      function curPair() { const sel = document.getElementById("pairSelect"); return ALL_PAIRS.find(p => p.symbol === sel.value) || ALL_PAIRS[0]; }
+      setTimeout(() => { const b = document.getElementById("psBal"); if (!b.value) b.value = document.getElementById("balanceInput").value; }, 0);
+      let SNAP = null, CORR = null;
+      const esc = t => String(t == null ? "" : t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+      const pct = v => v == null ? "n/a" : (v > 0 ? "+" : "") + v + "%";
+      async function loadSnap(pair) {
+        try { SNAP = await (await fetch(DATA_BASE + "snapshot/" + pair.raw + ".json?t=" + Math.floor(Date.now() / 6e5))).json(); } catch (e) { SNAP = null; }
+        if (!CORR) { try { CORR = await (await fetch(DATA_BASE + "correlation.json?t=" + Math.floor(Date.now() / 3.6e6))).json(); } catch (e) {} }
+        renderSnap(pair); renderSize(pair); renderAlerts(pair); renderJournal(pair);
+      }
+      function oddsTxt(o) {
+        if (!o) return "n/a";
+        const src = o.polymarket_pct || {};
+        const top = Object.entries(src).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([k, v]) => esc(k) + " " + v + "%").join(", ");
+        let t = esc((o.meeting || "").replace("?", "")) + ": " + top;
+        if (o.kalshi_pct) { const k = Object.entries(o.kalshi_pct).sort((a, b) => b[1] - a[1])[0]; if (k) t += " (Kalshi: " + esc(k[0]) + " " + k[1] + "%)"; }
+        return t;
+      }
+      function renderSnap(pair) {
+        const mb = document.getElementById("macroBox"), tb = document.getElementById("testsBox");
+        if (!SNAP) { mb.innerHTML = tb.innerHTML = '<p class="bt-note">Snapshot not available for this pair yet.</p>'; return; }
+        const S = SNAP, B = pair.base, Q = pair.quote, R = S.rates || {};
+        const box = (k, v) => '<div><div class="k">' + k + '</div><div class="v">' + v + '</div></div>';
+        const pr = c => R.policy && R.policy[c] ? R.policy[c].rate + "%" : "n/a";
+        const tr = S.trend || {};
+        let h = '<div class="bt-grid">' +
+          box("Trend D / 4h / 1h", [tr.daily, tr["4h"], tr["1h"]].map(x => x || "–").join(" / ")) +
+          box("Policy " + B + " / " + Q, pr(B) + " / " + pr(Q)) +
+          box("2-yr spread " + B + "−" + Q, R.yield_2y_spread == null ? "n/a" : (R.yield_2y_spread * 100).toFixed(0) + " bp") +
+          box("ATR daily / 1h", ((S.atr14_pips || {}).daily || "–") + " / " + ((S.atr14_pips || {})["1h"] || "–") + " pips") + '</div>';
+        h += '<p class="bt-note"><b>Next decisions.</b> ' + B + ": " + oddsTxt((R.next_meeting_odds || {})[B]) + "<br>" + Q + ": " + oddsTxt((R.next_meeting_odds || {})[Q]) + "</p>";
+        const ns = S.news_sentiment || {};
+        const nline = c => ns[c] ? "<b>" + c + "</b> " + ns[c].reading + " (" + ns[c].score + ")" : "<b>" + c + "</b> n/a";
+        h += '<p class="bt-note"><b>News tone (48h).</b> ' + nline(B) + " · " + nline(Q) + "</p>";
+        const heads = [].concat(...[B, Q].map(c => ((ns[c] || {}).headlines || []).slice(0, 3).map(x => ({ c, ...x }))));
+        if (heads.length) h += '<ul class="bt-note" style="margin:0 0 0.5rem 1rem;">' + heads.map(x => '<li>' + x.c + ' · <a href="' + esc(x.url) + '" target="_blank" style="color:#38bdf8;">' + esc(x.title) + '</a>' + (x.tone ? " (" + (x.tone > 0 ? "+" : "") + x.tone + ")" : "") + '</li>').join("") + '</ul>';
+        const g = S.risk_gauges || {};
+        const gname = { DXY: "DXY", VIX: "VIX", SP500_futures: "S&P fut", gold: "Gold", copper: "Copper", iron_ore: "Iron ore", wti_oil: "WTI oil" };
+        h += '<div class="bt-grid">' + Object.entries(g).map(([k, v]) => box(gname[k] || k, v.last + ' <span style="color:' + ((v.change_pct_1d || 0) >= 0 ? "#22c55e" : "#f43f5e") + '">' + pct(v.change_pct_1d) + '</span>')).join("") + '</div>';
+        (S.watch_levels || []).forEach(w => { h += '<p class="bt-note" style="color:#eab308;">Intervention watch ' + w.level + ': ' + esc(w.why) + ' (' + (w.distance_pips > 0 ? w.distance_pips + " pips away" : "price is " + Math.abs(w.distance_pips) + " pips beyond it") + ').</p>'; });
+        const mc = S.most_correlated_60d || [];
+        if (mc.length) h += '<p class="bt-note"><b>Moves with (60 days).</b> ' + mc.map(x => x.pair + " " + (x.corr > 0 ? "+" : "") + x.corr).join(", ") + '. Above 0.7, a trade in both is close to the same bet; below −0.7, the opposite direction is.</p>';
+        h += '<p class="bt-note">Retail long/short % is not connected yet (needs a Myfxbook or IG API login).</p>';
+        mb.innerHTML = h;
+        let t = "";
+        const wf = S.walk_forward_daily;
+        if (wf && wf.windows && wf.windows.length) {
+          const o = wf.out_of_sample_total;
+          t += '<p class="bt-note"><b>Walk-forward, daily since ' + esc(S.daily_history_from) + '.</b> Best stop/target picked on 2 years, then traded blind the next year, after spread and rollover. Out-of-sample: ' + o.trades + ' trades, ' + (o.win_rate == null ? "n/a" : Math.round(o.win_rate * 100) + "%") + ' wins, ' + (o.net_r > 0 ? "+" : "") + o.net_r + 'R total.</p>';
+          t += '<table class="bt-table"><thead><tr><th>Test year</th><th>Stop/Target</th><th>Trades</th><th>Win</th><th>Net R</th></tr></thead><tbody>' +
+            wf.windows.map(w => '<tr><td>' + w.test_year_from.slice(0, 4) + '</td><td>' + w.chosen_stop + '/' + w.chosen_target + '</td><td>' + (w.out_of_sample.trades || 0) + '</td><td>' + (w.out_of_sample.win_rate == null ? "–" : Math.round(w.out_of_sample.win_rate * 100) + "%") + '</td><td>' + (w.out_of_sample.net_r == null ? "–" : w.out_of_sample.net_r) + '</td></tr>').join("") + '</tbody></table>';
+        }
+        const ss = S.sessions_1h;
+        if (ss) {
+          t += '<p class="bt-note" style="margin-top:0.6rem;"><b>1-hour retests by session since ' + esc(ss.from) + '</b> (stop 1.5×ATR, target 3×ATR, spread deducted). Hours in UTC.</p>';
+          t += '<table class="bt-table"><thead><tr><th>Session</th><th>Trades</th><th>Win</th><th>Avg R</th></tr></thead><tbody>' +
+            Object.entries(ss.by_session).map(([k, v]) => '<tr><td>' + k + '</td><td>' + v.trades + '</td><td>' + (v.trades ? Math.round(v.win_rate * 100) + "%" : "–") + '</td><td>' + (v.trades ? v.avg_r : "–") + '</td></tr>').join("") + '</tbody></table>';
+          const hrs = Object.entries(ss.by_hour_utc);
+          t += '<div style="display:flex;align-items:flex-end;gap:2px;height:70px;margin-top:0.5rem;">' + hrs.map(([hh, v]) => {
+            const w = v.trades ? v.win_rate : 0; const local = new Date(Date.UTC(2026, 0, 1, +hh)).getHours();
+            return '<div title="' + hh + ':00 UTC (' + local + ':00 your time): ' + (v.trades || 0) + ' trades, ' + Math.round(w * 100) + '% win" style="flex:1;background:' + (v.avg_r > 0 ? "#22c55e" : "#64748b") + ';height:' + Math.max(3, w * 100) + '%"></div>';
+          }).join("") + '</div><div class="legend">Win rate by entry hour, 00 to 23 UTC. Green = positive average R. Tap a bar for detail.</div>';
+        } else t += '<p class="bt-note">Hourly history is kept for the 28 major and cross pairs only.</p>';
+        tb.innerHTML = t || '<p class="bt-note">Not enough history.</p>';
+      }
+      // position size
+      function renderSize(pair) {
+        const bal = +document.getElementById("psBal").value || +document.getElementById("balanceInput").value || 0;
+        const risk = +document.getElementById("psRisk").value || 1, stop = +document.getElementById("psStop").value || 25;
+        const usdPerQuote = (LIVE && LIVE[pair.quote]) ? 1 / LIVE[pair.quote] : null;
+        const out = document.getElementById("psOut");
+        if (!usdPerQuote) { out.textContent = "No live rate for " + pair.quote + " yet."; return; }
+        const riskUsd = bal * risk / 100, perUnit = stop * pair.pipSize * usdPerQuote;
+        const units = Math.floor(riskUsd / perUnit / 1000) * 1000;
+        const spread = (COSTS[pair.symbol] || {}).typical_spread;
+        out.innerHTML = "Risking <b>$" + riskUsd.toFixed(2) + "</b> with a " + stop + "-pip stop: trade <b>" + units.toLocaleString() + " units</b> (" + (units / 100000).toFixed(2) + " lots). Each pip ≈ $" + (units * pair.pipSize * usdPerQuote).toFixed(2) +
+          (spread ? "; the spread alone costs about $" + (units * pair.pipSize * usdPerQuote * spread).toFixed(2) : "") + (units < 1000 ? ". That's under FOREX.com's 1,000-unit minimum: widen the stop or raise risk." : ".");
+      }
+      ["psBal", "psRisk", "psStop"].forEach(id => document.getElementById(id).addEventListener("input", () => renderSize(curPair())));
+      // journal
+      const J_KEY = "fx_journal";
+      const jLoad = () => { try { return JSON.parse(localStorage.getItem(J_KEY)) || []; } catch (e) { return []; } };
+      function renderJournal() {
+        const js = jLoad();
+        const tot = js.reduce((a, x) => a + (x.r || 0), 0);
+        document.getElementById("jList").innerHTML = js.length ? '<table class="bt-table"><thead><tr><th>Date</th><th>Pair</th><th>Side</th><th>R</th><th>Reason</th><th></th></tr></thead><tbody>' +
+          js.map((x, i) => '<tr><td>' + x.date + '</td><td>' + x.pair + '</td><td>' + x.side + '</td><td>' + (x.r == null ? "open" : x.r.toFixed(2)) + '</td><td>' + esc(x.reason) + '</td><td><a href="#" data-del="' + i + '" style="color:#f43f5e;">×</a></td></tr>').join("") +
+          '</tbody></table><p class="bt-note">' + js.length + ' trades, ' + js.filter(x => x.r > 0).length + ' wins, total ' + (tot >= 0 ? "+" : "") + tot.toFixed(2) + 'R. Saved on this device.</p>' : '<p class="bt-note">No trades logged yet.</p>';
+        document.querySelectorAll("[data-del]").forEach(a => a.onclick = e => { e.preventDefault(); const j = jLoad(); j.splice(+a.dataset.del, 1); localStorage.setItem(J_KEY, JSON.stringify(j)); renderJournal(); });
+      }
+      document.getElementById("jAdd").onclick = () => {
+        const p = curPair(), side = document.getElementById("jSide").value;
+        const en = +document.getElementById("jEntry").value, st = +document.getElementById("jStop").value, ex = document.getElementById("jExit").value;
+        if (!en || !st) { alert("Enter at least entry and stop."); return; }
+        const risk = Math.abs(en - st), r = ex === "" ? null : ((+ex - en) * (side === "Buy" ? 1 : -1)) / risk;
+        const j = jLoad(); j.unshift({ date: new Date().toISOString().slice(0, 10), pair: p.symbol, side, entry: en, stop: st, exit: ex === "" ? null : +ex, r, reason: document.getElementById("jReason").value });
+        localStorage.setItem(J_KEY, JSON.stringify(j)); renderJournal();
+      };
+      document.getElementById("jCsv").onclick = () => {
+        const rows = [["date", "pair", "side", "entry", "stop", "exit", "r", "reason"]].concat(jLoad().map(x => [x.date, x.pair, x.side, x.entry, x.stop, x.exit, x.r, '"' + (x.reason || "").replace(/"/g, '""') + '"']));
+        const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([rows.map(r => r.join(",")).join("\n")], { type: "text/csv" })); a.download = "trade-journal.csv"; a.click();
+      };
+      // alerts (page-side)
+      const A_KEY = "fx_alerts";
+      const aLoad = () => { try { return JSON.parse(localStorage.getItem(A_KEY)) || []; } catch (e) { return []; } };
+      function renderAlerts() {
+        const as = aLoad();
+        document.getElementById("aList").innerHTML = as.length ? '<p class="bt-note">' + as.map((a, i) => a.pair + " " + a.dir + " " + a.level + (a.hit ? " ✓ hit" : "") + ' <a href="#" data-adel="' + i + '" style="color:#f43f5e;">×</a>').join(" · ") + '</p>' : "";
+        document.querySelectorAll("[data-adel]").forEach(x => x.onclick = e => { e.preventDefault(); const a = aLoad(); a.splice(+x.dataset.adel, 1); localStorage.setItem(A_KEY, JSON.stringify(a)); renderAlerts(); });
+        const cb = document.getElementById("corrBox");
+        if (CORR && CORR.pairs) {
+          const col = v => v == null ? "#1e293b" : v > 0 ? "rgba(34,197,94," + Math.abs(v) + ")" : "rgba(244,63,94," + Math.abs(v) + ")";
+          cb.innerHTML = '<p class="bt-note"><b>Correlation, last 60 days.</b> Green moves together, red moves opposite.</p><div style="overflow-x:auto"><table class="bt-table" style="font-size:0.68rem"><tr><th></th>' + CORR.pairs.map(p => '<th>' + p.replace("/", "") + '</th>').join("") + '</tr>' +
+            CORR.matrix.map((row, i) => '<tr><th>' + CORR.pairs[i].replace("/", "") + '</th>' + row.map(v => '<td style="background:' + col(v) + '">' + (v == null ? "" : v.toFixed(1)) + '</td>').join("") + '</tr>').join("") + '</table></div>';
+        }
+      }
+      document.getElementById("aAdd").onclick = () => {
+        const lv = +document.getElementById("aLevel").value; if (!lv) return;
+        if (window.Notification && Notification.permission === "default") Notification.requestPermission();
+        const a = aLoad(); a.push({ pair: curPair().symbol, raw: curPair().raw, dir: document.getElementById("aDir").value, level: lv }); localStorage.setItem(A_KEY, JSON.stringify(a)); renderAlerts();
+      };
+      async function checkAlerts() {
+        const as = aLoad().filter(a => !a.hit); if (!as.length) return;
+        try {
+          const live = await (await fetch(DATA_BASE + "live.json?t=" + Math.floor(Date.now() / 6e4))).json();
+          let changed = false;
+          aLoad().forEach((a, i, all) => {
+            const p = (live.pairs[a.pair] || {}).price; if (a.hit || p == null) return;
+            if ((a.dir === "above" && p >= a.level) || (a.dir === "below" && p <= a.level)) {
+              all[i].hit = true; changed = true; localStorage.setItem(A_KEY, JSON.stringify(all));
+              const msg = a.pair + " is " + a.dir + " " + a.level + " (now " + p + ")";
+              if (window.Notification && Notification.permission === "granted") new Notification("FX alert", { body: msg }); else alert(msg);
+            }
+          });
+          if (changed) renderAlerts();
+        } catch (e) {}
+      }
+      setInterval(checkAlerts, 60000);
+
       function renderInfo(pair) {
         const c = COSTS[pair.symbol] || {};
         const box = (k, v) => '<div><div class="k">' + k + '</div><div class="v">' + v + '</div></div>';
@@ -499,6 +681,7 @@
         const nl = document.getElementById("newsLock");
         nl.style.display = lock ? "" : "none";
         if (lock) nl.textContent = "No new trades: high-impact news " + lock.currency + " " + lock.title + " at " + fmt(lock.time) + " (within 1 hour).";
+        loadSnap(pair);
         document.getElementById("snapLink").innerHTML = 'Costs: FOREX.com standard account (spreads ' + (COSTS_INFO.as_of || "") + '). News: Forex Factory. Full snapshot for this pair: <a href="' +
           DATA_BASE + 'snapshot/' + pair.raw + '.json" target="_blank" style="color:#38bdf8;">' + pair.raw + '.json</a>';
       }

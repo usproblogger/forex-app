@@ -1,0 +1,7 @@
+{"note": "Levels where a central bank has stepped in or warned before. Edit freely.",
+ "levels": {
+  "USD/JPY": [{"level": 160.0, "why": "Japan MoF intervened near 160 (Apr 2024, Jul 2024)"}],
+  "EUR/JPY": [{"level": 175.0, "why": "Round-number yen-weakness warning zone"}],
+  "USD/CNH": [{"level": 7.35, "why": "PBOC defended around 7.35 in 2023-2024"}],
+  "EUR/CHF": [{"level": 0.92, "why": "SNB has signaled concern about franc strength near here"}]
+ }}
