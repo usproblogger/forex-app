@@ -121,6 +121,16 @@
       color: var(--muted);
       margin: 0.45rem 0 1rem;
     }
+    .bt-box { background: #0b1120; border: 1px solid var(--border); border-radius: 8px; padding: 0.8rem; margin: 0.45rem 0 1rem; font-size: 0.85rem; }
+    .bt-note { color: var(--muted); font-size: 0.78rem; margin: 0 0 0.6rem; }
+    .bt-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 0.5rem; margin: 0.7rem 0; }
+    .bt-grid div { background: #111827; border: 1px solid var(--border); border-radius: 6px; padding: 0.45rem; }
+    .bt-grid .k { font-size: 0.68rem; color: var(--muted); text-transform: uppercase; }
+    .bt-grid .v { font-weight: 700; margin-top: 2px; }
+    .bt-table { width: 100%; border-collapse: collapse; font-size: 0.75rem; margin-top: 0.5rem; }
+    .bt-table th, .bt-table td { padding: 0.3rem 0.35rem; border-bottom: 1px solid rgba(51,65,85,0.6); text-align: left; }
+    .bt-table th { color: var(--muted); font-weight: 600; }
+    .win { color: #22c55e; } .loss { color: #f43f5e; }
     .dot { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; }
 
     /* Directory Layout */
@@ -276,7 +286,14 @@
             <span><i class="dot" style="background:#eab308;"></i>Retest Signal</span>
           </div>
 
-          <h2>3. Monte Carlo Simulation (250 Randomized Paths × 100 Trades)</h2>
+          <h2>3. Backtest on Real History (BoS + Retest entries)</h2>
+          <div class="bt-box" id="btBox">
+            <p class="bt-note">Tests the chart's retest signals on the last 2 years of real daily prices for the selected pair, using your stop-loss and take-profit. Works for any balance and risk you enter.</p>
+            <button class="btn btn-primary" id="btRunBtn" type="button">Run Backtest</button>
+            <div id="btResult"></div>
+          </div>
+
+          <h2>4. Monte Carlo Simulation (250 Randomized Paths × 100 Trades)</h2>
           <canvas id="mcCanvas" width="820" height="270"></canvas>
           <div class="legend" id="mcSummary"></div>
         </div>
@@ -498,6 +515,155 @@
         return candles;
       }
 
+      // ---------- BACKTEST ----------
+      // Market structure: swing highs/lows are pivots (higher/lower than 2 candles on each side).
+      // BoS = a close beyond the latest confirmed swing; retest = within 12 candles price returns
+      // to the broken level and closes back on the breakout side.
+      function findStructure(candles) {
+        const n = candles.length, L = 2;
+        let lastHigh = null, lastLow = null;
+        const bos = [], retests = [];
+        // Typical candle range (avg of last 14), used as a small tolerance for "touching" a level
+        const atr = i => { let s = 0, c = 0; for (let k = Math.max(0, i - 13); k <= i; k++) { s += candles[k].high - candles[k].low; c++; } return s / c; };
+        for (let i = 0; i < n; i++) {
+          const p = i - L; // pivot becomes confirmed L candles later
+          if (p >= L) {
+            let isH = true, isL = true;
+            for (let k = 1; k <= L; k++) {
+              if (!(candles[p].high > candles[p - k].high && candles[p].high >= candles[p + k].high)) isH = false;
+              if (!(candles[p].low < candles[p - k].low && candles[p].low <= candles[p + k].low)) isL = false;
+            }
+            if (isH) lastHigh = { idx: p, level: candles[p].high };
+            if (isL) lastLow = { idx: p, level: candles[p].low };
+          }
+          if (lastHigh && candles[i].close > lastHigh.level) {
+            const lvl = lastHigh.level;
+            bos.push({ dir: "bull", idx: i, level: lvl });
+            for (let j = i + 1; j < Math.min(n, i + 12); j++) {
+              if (candles[j].low <= lvl + 0.25 * atr(j) && candles[j].close >= lvl) { retests.push({ dir: "bull", idx: j, price: lvl }); break; }
+              if (candles[j].close < lvl) break; // failed breakout
+            }
+            lastHigh = null;
+          } else if (lastLow && candles[i].close < lastLow.level) {
+            const lvl = lastLow.level;
+            bos.push({ dir: "bear", idx: i, level: lvl });
+            for (let j = i + 1; j < Math.min(n, i + 12); j++) {
+              if (candles[j].high >= lvl - 0.25 * atr(j) && candles[j].close <= lvl) { retests.push({ dir: "bear", idx: j, price: lvl }); break; }
+              if (candles[j].close > lvl) break;
+            }
+            lastLow = null;
+          }
+        }
+        return { bos, retests };
+      }
+      function findRetests(candles) {
+        return findStructure(candles).retests.map(r => ({ dir: r.dir === "bull" ? "buy" : "sell", idx: r.idx, level: r.price }));
+      }
+
+      function backtest(candles, pair, slPips, tpPips, maxHold) {
+        const sl = slPips * pair.pipSize, tp = tpPips * pair.pipSize, rr = tpPips / slPips;
+        const trades = [];
+        let busyUntil = -1;
+        findRetests(candles).forEach(sig => {
+          if (sig.idx <= busyUntil || sig.idx >= candles.length - 1) return; // one trade at a time
+          const entry = candles[sig.idx].close;
+          const isBuy = sig.dir === "buy";
+          const stop = isBuy ? entry - sl : entry + sl;
+          const target = isBuy ? entry + tp : entry - tp;
+          let r = null, exitIdx = null, how = "";
+          for (let k = sig.idx + 1; k < Math.min(candles.length, sig.idx + 1 + maxHold); k++) {
+            const c = candles[k];
+            const hitStop = isBuy ? c.low <= stop : c.high >= stop;
+            const hitTarget = isBuy ? c.high >= target : c.low <= target;
+            if (hitStop) { r = -1; exitIdx = k; how = "Stop"; break; }          // stop first if both (conservative)
+            if (hitTarget) { r = rr; exitIdx = k; how = "Target"; break; }
+          }
+          if (r === null) {
+            exitIdx = Math.min(candles.length - 1, sig.idx + maxHold);
+            if (exitIdx === candles.length - 1 && sig.idx + maxHold > candles.length - 1) {
+              trades.push({ date: candles[sig.idx].date, dir: sig.dir, entry, r: null, how: "Open" });
+              busyUntil = candles.length; return;
+            }
+            const move = (candles[exitIdx].close - entry) * (isBuy ? 1 : -1);
+            r = move / sl; how = "Time exit";
+          }
+          trades.push({ date: candles[sig.idx].date, exitDate: candles[exitIdx].date, dir: sig.dir, entry, r, how });
+          busyUntil = exitIdx;
+        });
+        return trades;
+      }
+
+      async function runBacktest() {
+        const pair = ALL_PAIRS.find(p => p.symbol === pairSelect.value) || ALL_PAIRS[0];
+        const out = document.getElementById("btResult");
+        if (!hasHistory(pair)) { out.innerHTML = '<p class="bt-note">No free daily history for ' + pair.symbol + ', so it can\'t be backtested.</p>'; return; }
+        out.innerHTML = '<p class="bt-note">Running...</p>';
+        let series;
+        try { series = await loadHistory(pair); } catch (e) { out.innerHTML = '<p class="bt-note">Could not load history. Try again in a minute.</p>'; return; }
+        const all = [];
+        for (let i = 1; i < series.length; i++) {
+          const o = series[i - 1].close, c = series[i].close;
+          all.push({ date: series[i].date, open: o, close: c, high: Math.max(o, c), low: Math.min(o, c) });
+        }
+        const slPips = parseFloat(document.getElementById("slInput").value);
+        const tpPips = parseFloat(document.getElementById("tpInput").value);
+        const balance = Math.max(100, parseFloat(document.getElementById("balanceInput").value) || 10000);
+        const riskPct = parseFloat(document.getElementById("riskInput").value);
+        const trades = backtest(all, pair, slPips, tpPips, 30);
+        const closed = trades.filter(t => t.r !== null);
+        const open = trades.find(t => t.r === null);
+        if (!closed.length) { out.innerHTML = '<p class="bt-note">No completed signals in the last 2 years for these settings.</p>'; return; }
+        const wins = closed.filter(t => t.r > 0).length;
+        const winRate = wins / closed.length;
+        const netR = closed.reduce((a, t) => a + t.r, 0);
+        const avgR = netR / closed.length;
+        let eq = balance, peak = balance, maxDd = 0, streak = 0, maxStreak = 0;
+        closed.forEach(t => {
+          eq += eq * (riskPct / 100) * t.r;
+          peak = Math.max(peak, eq); maxDd = Math.max(maxDd, (peak - eq) / peak);
+          streak = t.r < 0 ? streak + 1 : 0; maxStreak = Math.max(maxStreak, streak);
+        });
+        const money = v => (v < 0 ? "-$" : "$") + Math.abs(v).toLocaleString(undefined, { maximumFractionDigits: 2 });
+        const box = (k, v, cls) => '<div><div class="k">' + k + '</div><div class="v ' + (cls || '') + '">' + v + '</div></div>';
+        const rows = closed.slice(-10).reverse().map(t =>
+          '<tr><td>' + t.date + '</td><td>' + (t.dir === "buy" ? "Buy" : "Sell") + '</td><td>' + fmtPrice(pair, t.entry) + '</td><td>' + t.how + '</td><td class="' + (t.r > 0 ? 'win' : 'loss') + '">' + (t.r > 0 ? '+' : '') + t.r.toFixed(2) + 'R</td></tr>').join("");
+        out.innerHTML =
+          '<div class="bt-grid">' +
+            box("Trades", closed.length) +
+            box("Win rate", (winRate * 100).toFixed(0) + "%") +
+            box("Avg per trade", (avgR >= 0 ? "+" : "") + avgR.toFixed(2) + "R", avgR >= 0 ? "win" : "loss") +
+            box("Result on " + money(balance), money(eq - balance), eq >= balance ? "win" : "loss") +
+            box("Max drawdown", (maxDd * 100).toFixed(1) + "%") +
+            box("Worst losing streak", maxStreak) +
+          '</div>' +
+          (open ? '<p class="bt-note">Signal still open: ' + (open.dir === "buy" ? "Buy" : "Sell") + ' from ' + open.date + ' at ' + fmtPrice(pair, open.entry) + '.</p>' : '') +
+          '<p class="bt-note">' + series[0].date + ' to ' + series[series.length - 1].date + ', daily ECB fixes, ' + slPips + '-pip stop, ' + tpPips + '-pip target, exit after 30 days if neither is hit. If a day touches both, it counts as a loss. Past results don\'t guarantee future ones.</p>' +
+          '<button class="btn" id="btUseWr" type="button">Use ' + (winRate * 100).toFixed(0) + '% in Monte Carlo</button>' +
+          '<table class="bt-table"><thead><tr><th>Date</th><th>Side</th><th>Entry</th><th>Exit</th><th>Result</th></tr></thead><tbody>' + rows + '</tbody></table>';
+        document.getElementById("btUseWr").addEventListener("click", () => {
+          const wr = Math.min(80, Math.max(20, Math.round(winRate * 100)));
+          document.getElementById("wrInput").value = wr;
+          saveInputs();
+          runCalibrationAndMonteCarlo();
+        });
+      }
+
+      // Remember the user's own numbers on this device
+      const SAVE_IDS = ["balanceInput", "riskInput", "slInput", "tpInput", "wrInput", "volInput", "modeSelect", "tfSelect"];
+      function saveInputs() {
+        const o = { pair: pairSelect.value };
+        SAVE_IDS.forEach(id => { o[id] = document.getElementById(id).value; });
+        try { localStorage.setItem("fx_inputs", JSON.stringify(o)); } catch (e) {}
+      }
+      function restoreInputs() {
+        try {
+          const o = JSON.parse(localStorage.getItem("fx_inputs") || "null");
+          if (!o) return;
+          SAVE_IDS.forEach(id => { if (o[id] !== undefined) document.getElementById(id).value = o[id]; });
+          if (o.pair && ALL_PAIRS.some(p => p.symbol === o.pair)) pairSelect.value = o.pair;
+        } catch (e) {}
+      }
+
       let chartToken = 0;
       async function generateAndDrawPriceAction() {
         const token = ++chartToken;
@@ -550,45 +716,9 @@
         }
 
         // Detect Break of Structure (BoS) + Retest
-        let swingHigh = candles[0].high;
-        let swingHighIdx = 0;
-        let swingLow = candles[0].low;
-        let swingLowIdx = 0;
-        const bosEvents = [];
-        const retests = [];
-
-        for (let i = 4; i < n; i++) {
-          if (candles[i - 2].high > swingHigh) {
-            swingHigh = candles[i - 2].high;
-            swingHighIdx = i - 2;
-          }
-          if (candles[i - 2].low < swingLow) {
-            swingLow = candles[i - 2].low;
-            swingLowIdx = i - 2;
-          }
-          if (candles[i].close > swingHigh && i - swingHighIdx >= 3) {
-            bosEvents.push({ dir: "bull", idx: i, level: swingHigh });
-            // Check future candles for retest of broken level
-            for (let j = i + 1; j < Math.min(n, i + 12); j++) {
-              if (candles[j].low <= swingHigh && candles[j].close >= swingHigh) {
-                retests.push({ dir: "bull", idx: j, price: swingHigh });
-                break;
-              }
-            }
-            swingHigh = candles[i].high;
-            swingHighIdx = i;
-          } else if (candles[i].close < swingLow && i - swingLowIdx >= 3) {
-            bosEvents.push({ dir: "bear", idx: i, level: swingLow });
-            for (let j = i + 1; j < Math.min(n, i + 12); j++) {
-              if (candles[j].high >= swingLow && candles[j].close <= swingLow) {
-                retests.push({ dir: "bear", idx: j, price: swingLow });
-                break;
-              }
-            }
-            swingLow = candles[i].low;
-            swingLowIdx = i;
-          }
-        }
+        const structure = findStructure(candles);
+        const bosEvents = structure.bos;
+        const retests = structure.retests;
 
         // Draw on Canvas
         const canvas = document.getElementById("priceCanvas");
@@ -825,6 +955,11 @@
         generateAndDrawPriceAction();
       });
       document.getElementById("regenChartBtn").addEventListener("click", generateAndDrawPriceAction);
+      document.getElementById("btRunBtn").addEventListener("click", runBacktest);
+      SAVE_IDS.concat(["pairSelect"]).forEach(id => document.getElementById(id).addEventListener("change", () => {
+        saveInputs();
+        document.getElementById("btResult").innerHTML = "";
+      }));
       ["modeSelect", "tfSelect"].forEach(id => document.getElementById(id).addEventListener("change", () => {
         runCalibrationAndMonteCarlo();
         generateAndDrawPriceAction();
@@ -909,6 +1044,7 @@
       });
 
       // Initialize both views, then refresh with live rates
+      restoreInputs();
       runCalibrationAndMonteCarlo();
       renderDirectory();
       loadLive().then(() => {
