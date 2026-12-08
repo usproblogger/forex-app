@@ -1,0 +1,33 @@
+name: Update FX data (every 15 min)
+
+on:
+  schedule:
+    - cron: "*/15 * * * 0-5"   # Sun-Fri UTC; FX market is closed most of Saturday
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: fx-data
+  cancel-in-progress: true
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Fetch prices
+        run: python scripts/fetch_fx.py
+      - name: Publish to data branch (one commit, overwritten each time so the repo stays small)
+        run: |
+          cd out
+          git init -q -b data
+          git config user.name "github-actions[bot]"
+          git config user.email "41898699+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "FX data $(date -u +%Y-%m-%dT%H:%MZ)"
+          git push -q --force "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" data

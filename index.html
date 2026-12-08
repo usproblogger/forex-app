@@ -212,7 +212,7 @@
     <header>
       <div>
         <h1>Global Forex Pairs & Quant Lab</h1>
-        <p class="subtitle">Live FX rates, real ECB daily charts, S&amp;D + BoS detector &amp; Monte Carlo simulator</p>
+        <p class="subtitle">Live FX rates (15-min), real charts, S&amp;D + BoS detector &amp; Monte Carlo simulator</p>
       </div>
       <div class="tabs">
         <button class="tab-btn active" type="button" data-tab="labView">5-Method Quant Lab</button>
@@ -239,6 +239,8 @@
           <div class="field" id="tfField">
             <label>Timeframe</label>
             <select id="tfSelect">
+              <option value="m15">15-minute candles (last 5 days)</option>
+              <option value="h1">1-hour candles (last 5 days)</option>
               <option value="daily" selected>Daily candles (last 6 months)</option>
               <option value="weekly">Weekly candles (last 2 years)</option>
             </select>
@@ -424,9 +426,42 @@
       const ECB_CCY = ["AUD","BRL","CAD","CHF","CNY","CZK","DKK","EUR","GBP","HKD","HUF","IDR","ILS","INR","ISK","JPY","KRW","MXN","MYR","NOK","NZD","PHP","PLN","RON","SEK","SGD","THB","TRY","USD","ZAR"];
       const ecbCode = c => (c === "CNH" ? "CNY" : c); // ECB has onshore CNY only
       let LIVE = null, LIVE_DATE = "";
+      // 15-minute data, refreshed about every 15 min by a GitHub Action (see scripts/fetch_fx.py)
+      const DATA_BASE = "https://raw.githubusercontent.com/usproblogger/forex-app/data/";
+      let FRESH = null, FRESH_TIME = 0;
+      const intraCache = {};
+      async function loadFresh() {
+        try {
+          const r = await fetch(DATA_BASE + "live.json?t=" + Date.now(), { cache: "no-store" });
+          if (!r.ok) return;
+          const j = await r.json();
+          FRESH = j.pairs; FRESH_TIME = j.updated * 1000;
+          Object.keys(intraCache).forEach(k => delete intraCache[k]);
+        } catch (e) {}
+      }
+      async function loadIntraday(pair) {
+        if (intraCache[pair.symbol]) return intraCache[pair.symbol];
+        const r = await fetch(DATA_BASE + "intraday/" + pair.raw + ".json?t=" + FRESH_TIME, { cache: "no-store" });
+        if (!r.ok) throw new Error("intraday " + r.status);
+        const j = await r.json();
+        const c = j.t.map((t, i) => ({ ts: t * 1000, date: new Date(t * 1000).toISOString(), open: j.o[i], high: j.h[i], low: j.l[i], close: j.c[i] }));
+        intraCache[pair.symbol] = c;
+        return c;
+      }
+      function hourly(c15) {
+        const out = []; let cur = null, key = -1;
+        c15.forEach(c => {
+          const h = Math.floor(c.ts / 3600000);
+          if (h !== key) { key = h; cur = Object.assign({}, c); out.push(cur); }
+          else { cur.high = Math.max(cur.high, c.high); cur.low = Math.min(cur.low, c.low); cur.close = c.close; }
+        });
+        return out;
+      }
+      const clock = ms => new Date(ms).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
       const histCache = {};
 
       function livePrice(pair) {
+        if (FRESH && FRESH[pair.symbol] && FRESH[pair.symbol].price) return FRESH[pair.symbol].price;
         if (LIVE && LIVE[pair.base] && LIVE[pair.quote]) return LIVE[pair.quote] / LIVE[pair.base];
         return pair.seedPrice;
       }
@@ -672,18 +707,36 @@
         const tf = document.getElementById("tfSelect").value;
         const src = document.getElementById("chartSource");
         let candles, note;
-        if (mode === "real" && hasHistory(pair)) {
+        if (mode === "real" && (tf === "m15" || tf === "h1")) {
+          src.textContent = "Loading 15-minute prices...";
+          try {
+            const c15 = await loadIntraday(pair);
+            if (token !== chartToken) return;
+            candles = tf === "h1" ? hourly(c15) : c15.slice(-160);
+            note = "Real data: Yahoo Finance " + (tf === "h1" ? "1-hour" : "15-minute") + " candles, last candle " + clock(c15[c15.length - 1].ts) +
+              ", data updated " + clock(FRESH_TIME) + ". Refreshes about every 15 minutes.";
+          } catch (e) {
+            candles = simulatedCandles(pair);
+            note = "Could not load 15-minute data right now; showing a simulated path from the latest rate.";
+          }
+        } else if (mode === "real" && hasHistory(pair)) {
           src.textContent = "Loading real prices...";
           try {
             const series = await loadHistory(pair);
             if (token !== chartToken) return;
             candles = tf === "weekly" ? weeklyCandles(series) : dailyCandles(series);
+            const lastFix = series[series.length - 1];
+            if (tf === "daily" && FRESH && FRESH[pair.symbol] && FRESH_TIME > Date.parse(lastFix.date + "T16:00:00Z")) {
+              const lp = FRESH[pair.symbol].price, o = lastFix.close;
+              candles.push({ date: new Date(FRESH_TIME).toISOString().slice(0, 10), open: o, close: lp, high: Math.max(o, lp), low: Math.min(o, lp), live: true });
+            }
             const last = series[series.length - 1];
             const rv = realizedVol(series);
             note = "Real data: European Central Bank daily reference rates (via Frankfurter), last fix " + last.date + " = " + fmtPrice(pair, last.close) +
               (pair.base === "CNH" || pair.quote === "CNH" ? " (onshore CNY used for CNH)" : "") +
               (tf === "daily" ? ". One fix a day, so daily candles have no wicks." : ". Weekly high/low come from the daily fixes.") +
-              (rv ? " Realized volatility (1y): " + rv.toFixed(1) + "%." : "");
+              (rv ? " Realized volatility (1y): " + rv.toFixed(1) + "%." : "") +
+              (tf === "daily" && candles[candles.length - 1].live ? " Last candle = live price at " + clock(FRESH_TIME) + "." : "");
           } catch (e) {
             candles = simulatedCandles(pair);
             note = "Could not load history right now; showing a simulated path from today's rate.";
@@ -755,8 +808,10 @@
           const steps = 5;
           for (let k = 0; k <= steps; k++) {
             const idx = Math.round((n - 1) * k / steps);
-            const d = new Date(candles[idx].date + "T00:00:00Z");
-            const lbl = d.toLocaleDateString(undefined, { month: "short", day: "numeric", timeZone: "UTC" }) + (tfIsWeekly(candles) ? " '" + String(d.getUTCFullYear()).slice(2) : "");
+            const d = new Date(candles[idx].ts || (candles[idx].date + "T00:00:00Z"));
+            const lbl = candles[idx].ts
+              ? new Date(candles[idx].ts).toLocaleString([], { weekday: "short", hour: "numeric" })
+              : d.toLocaleDateString(undefined, { month: "short", day: "numeric", timeZone: "UTC" }) + (tfIsWeekly(candles) ? " '" + String(d.getUTCFullYear()).slice(2) : "");
             const x = Math.min(Math.max(xOf(idx) - 18, padL), W - padR - 50);
             ctx.fillText(lbl, x, H - 8);
           }
@@ -845,7 +900,7 @@
           '<div class="metric-box"><div class="k">Calibrated Lot Size</div><div class="v">' + lotSize.toFixed(2) + ' lots</div></div>' +
           '<div class="metric-box"><div class="k">Risk / Reward</div><div class="v">1 : ' + rr.toFixed(2) + '</div></div>' +
           '<div class="metric-box"><div class="k">Expectancy / Trade</div><div class="v" style="color:' + (expectancyR >= 0 ? '#22c55e' : '#f43f5e') + ';">' + (expectancyR >= 0 ? '+' : '') + expectancyR.toFixed(2) + 'R</div></div>' +
-          '<div class="metric-box"><div class="k">Live Rate' + (LIVE_DATE ? ' (' + LIVE_DATE + ')' : '') + '</div><div class="v">' + fmtPrice(pair, livePrice(pair)) + '</div></div>' +
+          '<div class="metric-box"><div class="k">Live Rate' + (FRESH && FRESH[pair.symbol] ? ' (' + clock(FRESH_TIME) + ')' : (LIVE_DATE ? ' (' + LIVE_DATE + ')' : '')) + '</div><div class="v">' + fmtPrice(pair, livePrice(pair)) + '</div></div>' +
           '<div class="metric-box"><div class="k">Pip Value / Lot</div><div class="v">$' + stdPipVal.toFixed(2) + '</div></div>';
 
         // Run 250 Monte Carlo paths over 100 trades
@@ -960,7 +1015,7 @@
         btn.disabled = true;
         btn.textContent = "Reloading...";
         delete histCache[pair.symbol];          // force fresh prices instead of the cached copy
-        await loadLive();
+        await Promise.all([loadLive(), loadFresh()]);
         runCalibrationAndMonteCarlo();
         await generateAndDrawPriceAction();
         renderDirectory();
@@ -1066,11 +1121,17 @@
       updateReloadLabel();
       runCalibrationAndMonteCarlo();
       renderDirectory();
-      loadLive().then(() => {
+      Promise.all([loadLive(), loadFresh()]).then(() => {
         runCalibrationAndMonteCarlo();
         generateAndDrawPriceAction();
         renderDirectory();
       });
+      // Pick up new 15-minute data while the page stays open
+      setInterval(async () => {
+        const before = FRESH_TIME;
+        await loadFresh();
+        if (FRESH_TIME !== before) { runCalibrationAndMonteCarlo(); generateAndDrawPriceAction(); renderDirectory(); }
+      }, 5 * 60 * 1000);
     });
   </script>
 </body>
