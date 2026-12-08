@@ -20,11 +20,19 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Restore previous data (daily candles and calendar are refreshed less often)
+        run: |
+          mkdir -p out
+          git fetch --depth=1 origin data:data 2>/dev/null && git --work-tree=out checkout data -- . 2>/dev/null || true
+          git reset -q
       - name: Fetch prices
         run: python scripts/fetch_fx.py
+      - name: Build per-pair snapshots
+        run: python scripts/build_snapshot.py
       - name: Publish to data branch (one commit, overwritten each time so the repo stays small)
         run: |
           cd out
+          rm -rf .git
           git init -q -b data
           git config user.name "github-actions[bot]"
           git config user.email "41898699+github-actions[bot]@users.noreply.github.com"

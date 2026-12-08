@@ -1,0 +1,223 @@
+"""Build per-pair snapshot JSON (run after fetch_fx.py, same workflow).
+
+Adds to out/:
+  daily/<PAIR>.json      1y daily OHLC from Yahoo (refreshed every 6h)
+  calendar.json          this week's economic calendar from Forex Factory (refreshed hourly)
+  snapshot/<PAIR>.json   one file per pair: price, trend, RSI, ATR, levels, pivots, BoS,
+                         spread + rollover, next news, backtest win rate
+  snapshot/index.json    one-line summary of every pair
+"""
+import json, os, time, math, urllib.request
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timezone
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+OUT = os.path.join(ROOT, "out")
+for d in ("daily", "snapshot"):
+    os.makedirs(os.path.join(OUT, d), exist_ok=True)
+NOW = time.time()
+UA = {"User-Agent": "Mozilla/5.0"}
+
+live = json.load(open(os.path.join(OUT, "live.json")))
+pairs = sorted(live["pairs"].keys())
+costs_path = os.path.join(ROOT, "data", "costs.json")
+costs = json.load(open(costs_path)) if os.path.exists(costs_path) else {}
+
+def get_json(url, timeout=20):
+    return json.load(urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=timeout))
+
+def age(path):
+    """Seconds since the file's own 'fetched'/'updated' stamp (file mtimes reset on checkout)."""
+    try:
+        j = json.load(open(path))
+        return NOW - (j.get("fetched") or j.get("updated") or 0)
+    except Exception:
+        return 1e12
+
+def sig(x):
+    return None if x is None else float(f"{x:.6g}")
+
+# ---------- daily candles (every 6h) ----------
+def fetch_daily(sym):
+    raw = sym.replace("/", "")
+    path = os.path.join(OUT, "daily", raw + ".json")
+    if age(path) < 6 * 3600:
+        return
+    try:
+        d = get_json(f"https://query1.finance.yahoo.com/v8/finance/chart/{raw}=X?interval=1d&range=1y")["chart"]["result"][0]
+        q = d["indicators"]["quote"][0]
+        rows = [(t, o, h, l, c) for t, o, h, l, c in zip(d["timestamp"], q["open"], q["high"], q["low"], q["close"]) if None not in (o, h, l, c)]
+        json.dump({"fetched": int(NOW), "t": [r[0] for r in rows], "o": [sig(r[1]) for r in rows], "h": [sig(r[2]) for r in rows],
+                   "l": [sig(r[3]) for r in rows], "c": [sig(r[4]) for r in rows]}, open(path, "w"), separators=(",", ":"))
+    except Exception as e:
+        print("daily failed", sym, e)
+
+with ThreadPoolExecutor(max_workers=6) as ex:
+    list(ex.map(fetch_daily, pairs))
+
+# ---------- calendar (hourly; Forex Factory asks for light use) ----------
+cal_path = os.path.join(OUT, "calendar.json")
+if age(cal_path) > 3500:
+    try:
+        ev = get_json("https://nfs.faireconomy.media/ff_calendar_thisweek.json")
+        events = []
+        for e in ev:
+            try:
+                ts = int(datetime.fromisoformat(e["date"]).timestamp())
+            except Exception:
+                continue
+            events.append({"time": ts, "currency": e.get("country"), "title": e.get("title"), "impact": e.get("impact"),
+                           "forecast": e.get("forecast", ""), "previous": e.get("previous", ""), "actual": e.get("actual", "")})
+        json.dump({"updated": int(NOW), "source": "Forex Factory", "events": sorted(events, key=lambda x: x["time"])},
+                  open(cal_path, "w"), separators=(",", ":"))
+    except Exception as e:
+        print("calendar failed", e)
+calendar = json.load(open(cal_path))["events"] if os.path.exists(cal_path) else []
+
+# ---------- indicators ----------
+def candles_from(d):
+    return [{"t": t, "o": o, "h": h, "l": l, "c": c} for t, o, h, l, c in zip(d["t"], d["o"], d["h"], d["l"], d["c"])]
+
+def sma(vals, n):
+    return sum(vals[-n:]) / n if len(vals) >= n else None
+
+def rsi(closes, n=14):
+    if len(closes) <= n:
+        return None
+    gains = losses = 0.0
+    for i in range(1, n + 1):
+        ch = closes[i] - closes[i - 1]
+        gains += max(ch, 0); losses += max(-ch, 0)
+    ag, al = gains / n, losses / n
+    for i in range(n + 1, len(closes)):
+        ch = closes[i] - closes[i - 1]
+        ag = (ag * (n - 1) + max(ch, 0)) / n
+        al = (al * (n - 1) + max(-ch, 0)) / n
+    return 100.0 if al == 0 else 100 - 100 / (1 + ag / al)
+
+def atr(c, n=14):
+    if len(c) <= n:
+        return None
+    trs = [max(c[i]["h"] - c[i]["l"], abs(c[i]["h"] - c[i - 1]["c"]), abs(c[i]["l"] - c[i - 1]["c"])) for i in range(1, len(c))]
+    return sum(trs[-n:]) / n
+
+def structure(c, L=2):
+    """Same rules as the page: pivot swings, BoS on close beyond last swing, retest within 12 candles."""
+    n = len(c); last_h = last_l = None; bos = []; retests = []; highs = []; lows = []
+    def rng(i):
+        k0 = max(0, i - 13); return sum(c[k]["h"] - c[k]["l"] for k in range(k0, i + 1)) / (i + 1 - k0)
+    for i in range(n):
+        p = i - L
+        if p >= L:
+            if all(c[p]["h"] > c[p - k]["h"] and c[p]["h"] >= c[p + k]["h"] for k in range(1, L + 1)):
+                last_h = (p, c[p]["h"]); highs.append(last_h)
+            if all(c[p]["l"] < c[p - k]["l"] and c[p]["l"] <= c[p + k]["l"] for k in range(1, L + 1)):
+                last_l = (p, c[p]["l"]); lows.append(last_l)
+        if last_h and c[i]["c"] > last_h[1]:
+            lvl = last_h[1]; bos.append(("bull", i, lvl))
+            for j in range(i + 1, min(n, i + 12)):
+                if c[j]["l"] <= lvl + 0.25 * rng(j) and c[j]["c"] >= lvl: retests.append(("buy", j, lvl)); break
+                if c[j]["c"] < lvl: break
+            last_h = None
+        elif last_l and c[i]["c"] < last_l[1]:
+            lvl = last_l[1]; bos.append(("bear", i, lvl))
+            for j in range(i + 1, min(n, i + 12)):
+                if c[j]["h"] >= lvl - 0.25 * rng(j) and c[j]["c"] <= lvl: retests.append(("sell", j, lvl)); break
+                if c[j]["c"] > lvl: break
+            last_l = None
+    return bos, retests, highs, lows
+
+def backtest(c, pip, sl_pips, tp_pips, spread_pips=0.0, max_hold=30):
+    sl, tp = sl_pips * pip, tp_pips * pip
+    cost_r = spread_pips / sl_pips if sl_pips else 0
+    _, retests, _, _ = structure(c)
+    busy = -1; res = []
+    for d, idx, _ in retests:
+        if idx <= busy or idx >= len(c) - 1:
+            continue
+        e = c[idx]["c"]; buy = d == "buy"
+        stop = e - sl if buy else e + sl; tgt = e + tp if buy else e - tp
+        r = None; k_exit = None
+        for k in range(idx + 1, min(len(c), idx + 1 + max_hold)):
+            if (c[k]["l"] <= stop) if buy else (c[k]["h"] >= stop): r = -1; k_exit = k; break
+            if (c[k]["h"] >= tgt) if buy else (c[k]["l"] <= tgt): r = tp_pips / sl_pips; k_exit = k; break
+        if r is None:
+            k_exit = idx + max_hold
+            if k_exit >= len(c): break
+            r = (c[k_exit]["c"] - e) * (1 if buy else -1) / sl
+        res.append(r - cost_r); busy = k_exit
+    if not res:
+        return None
+    return {"trades": len(res), "win_rate": round(sum(1 for r in res if r > 0) / len(res), 3),
+            "avg_r": round(sum(res) / len(res), 3), "net_r": round(sum(res), 2)}
+
+def pips(x, pip):
+    return None if x is None else round(x / pip, 1)
+
+summary = []
+for sym in pairs:
+    base, quote = sym.split("/")
+    pip = 0.01 if quote == "JPY" else 0.0001
+    lp = live["pairs"][sym]
+    price = lp["price"]
+    snap = {"pair": sym, "generated": int(NOW), "price": price, "price_time": lp.get("time"),
+            "change_pct_today": round((price / lp["prevClose"] - 1) * 100, 3) if lp.get("prevClose") else None}
+    dpath = os.path.join(OUT, "daily", sym.replace("/", "") + ".json")
+    ipath = os.path.join(OUT, "intraday", sym.replace("/", "") + ".json")
+    dc = candles_from(json.load(open(dpath))) if os.path.exists(dpath) else []
+    ic = candles_from(json.load(open(ipath))) if os.path.exists(ipath) else []
+    # hourly from 15m
+    hc = []
+    for x in ic:
+        h = x["t"] // 3600
+        if hc and hc[-1]["t"] // 3600 == h:
+            hc[-1]["h"] = max(hc[-1]["h"], x["h"]); hc[-1]["l"] = min(hc[-1]["l"], x["l"]); hc[-1]["c"] = x["c"]
+        else:
+            hc.append(dict(x))
+    cost = costs.get("pairs", {}).get(sym, {})
+    spread = cost.get("typical_spread")
+    if dc:
+        closes = [x["c"] for x in dc]
+        s20, s50, s200 = sma(closes, 20), sma(closes, 50), sma(closes, 200)
+        def trend(cs):
+            if len(cs) < 50: return None
+            a20, a50 = sma([x["c"] for x in cs], 20), sma([x["c"] for x in cs], 50)
+            last = cs[-1]["c"]
+            return "up" if last > a20 > a50 else "down" if last < a20 < a50 else "sideways"
+        bos, _, highs, lows = structure(dc)
+        prev = dc[-2] if len(dc) > 1 else dc[-1]
+        P = (prev["h"] + prev["l"] + prev["c"]) / 3
+        res_lv = sorted({round(l, 6) for _, l in highs[-12:] if l > price})[:3]
+        sup_lv = sorted({round(l, 6) for _, l in lows[-12:] if l < price}, reverse=True)[:3]
+        last_bos = bos[-1] if bos else None
+        snap.update({
+            "trend": {"daily": trend(dc), "1h": trend(hc), "15m": trend(ic)},
+            "sma": {"20": sig(s20), "50": sig(s50), "200": sig(s200)},
+            "rsi14_daily": round(rsi(closes), 1) if rsi(closes) else None,
+            "rsi14_1h": round(rsi([x["c"] for x in hc]), 1) if rsi([x["c"] for x in hc]) else None,
+            "atr14_pips": {"daily": pips(atr(dc), pip), "1h": pips(atr(hc), pip)},
+            "high_52w": max(x["h"] for x in dc), "low_52w": min(x["l"] for x in dc),
+            "pivots_daily": {"P": sig(P), "R1": sig(2 * P - prev["l"]), "S1": sig(2 * P - prev["h"]),
+                             "R2": sig(P + prev["h"] - prev["l"]), "S2": sig(P - (prev["h"] - prev["l"]))},
+            "resistance": res_lv, "support": sup_lv,
+            "last_bos_daily": {"direction": last_bos[0], "date": datetime.fromtimestamp(dc[last_bos[1]]["t"], timezone.utc).strftime("%Y-%m-%d"),
+                               "level": sig(last_bos[2])} if last_bos else None,
+            "backtest_daily_1y": {"stop_pips": 25, "target_pips": 50, "spread_pips_included": spread or 0,
+                                  **(backtest(dc, pip, 25, 50, spread or 0) or {"trades": 0})},
+        })
+    snap["costs"] = {"typical_spread_pips": spread, "rollover_per_10k_long": cost.get("rollover_long"),
+                     "rollover_per_10k_short": cost.get("rollover_short"), "as_of": costs.get("as_of"), "source": costs.get("source")}
+    cur = {base, quote, "CNY" if "CNH" in (base, quote) else base}
+    upcoming = [e for e in calendar if e["currency"] in cur and e["time"] >= NOW - 3600 and e["impact"] in ("High", "Medium")]
+    snap["next_events"] = upcoming[:5]
+    hi = [e for e in calendar if e["currency"] in cur and e["impact"] == "High" and abs(e["time"] - NOW) <= 3600]
+    snap["news_lock"] = {"active": bool(hi), "rule": "No new trades within 1 hour of high-impact news",
+                         "event": hi[0]["title"] if hi else None}
+    json.dump(snap, open(os.path.join(OUT, "snapshot", sym.replace("/", "") + ".json"), "w"), separators=(",", ":"))
+    summary.append({"pair": sym, "price": price, "trend_daily": snap.get("trend", {}).get("daily"),
+                    "atr_daily_pips": snap.get("atr14_pips", {}).get("daily"), "spread": spread,
+                    "news_lock": snap["news_lock"]["active"],
+                    "next_high_impact": next((e["title"] + " " + datetime.fromtimestamp(e["time"], timezone.utc).strftime("%a %H:%MZ")
+                                              for e in upcoming if e["impact"] == "High"), None)})
+json.dump({"generated": int(NOW), "pairs": summary}, open(os.path.join(OUT, "snapshot", "index.json"), "w"), separators=(",", ":"))
+print("snapshots:", len(summary))
