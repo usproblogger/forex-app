@@ -74,6 +74,38 @@ if age(cal_path) > 3500:
         print("calendar failed", e)
 calendar = json.load(open(cal_path))["events"] if os.path.exists(cal_path) else []
 
+# ---------- CFTC Commitments of Traders (weekly; refresh every 12h) ----------
+COT_CODES = {"EUR": "099741", "GBP": "096742", "JPY": "097741", "CHF": "092741", "CAD": "090741",
+             "AUD": "232741", "NZD": "112741", "MXN": "095741", "ZAR": "122741", "USD": "098662"}
+cot_path = os.path.join(OUT, "cot.json")
+if age(cot_path) > 12 * 3600:
+    try:
+        codes = ",".join("'" + c + "'" for c in COT_CODES.values())
+        q = ("https://publicreporting.cftc.gov/resource/6dca-aqww.json?$select=cftc_contract_market_code,report_date_as_yyyy_mm_dd,"
+             "noncomm_positions_long_all,noncomm_positions_short_all,open_interest_all&$where=cftc_contract_market_code%20in(" + codes +
+             ")&$order=report_date_as_yyyy_mm_dd%20DESC&$limit=700")
+        rows = get_json(q, timeout=40)
+        by = {}
+        for r in rows:
+            by.setdefault(r["cftc_contract_market_code"], []).append(r)
+        cot = {}
+        for ccy, code in COT_CODES.items():
+            rs = sorted(by.get(code, []), key=lambda r: r["report_date_as_yyyy_mm_dd"])[-53:]
+            if len(rs) < 2:
+                continue
+            nets = [int(r["noncomm_positions_long_all"]) - int(r["noncomm_positions_short_all"]) for r in rs]
+            L, S = int(rs[-1]["noncomm_positions_long_all"]), int(rs[-1]["noncomm_positions_short_all"])
+            lo, hi = min(nets), max(nets)
+            cot[ccy] = {"report_date": rs[-1]["report_date_as_yyyy_mm_dd"][:10], "net_speculative": nets[-1],
+                        "change_week": nets[-1] - nets[-2], "spec_pct_long": round(100 * L / (L + S), 1) if L + S else None,
+                        "cot_index_52w": round(100 * (nets[-1] - lo) / (hi - lo), 1) if hi > lo else None,
+                        "open_interest": int(rs[-1]["open_interest_all"])}
+        json.dump({"updated": int(NOW), "source": "CFTC Legacy Futures-only (non-commercial = speculators)", "currencies": cot},
+                  open(cot_path, "w"), separators=(",", ":"))
+    except Exception as e:
+        print("cot failed", e)
+COT = json.load(open(cot_path))["currencies"] if os.path.exists(cot_path) else {}
+
 # ---------- indicators ----------
 def candles_from(d):
     return [{"t": t, "o": o, "h": h, "l": l, "c": c} for t, o, h, l, c in zip(d["t"], d["o"], d["h"], d["l"], d["c"])]
@@ -218,6 +250,13 @@ for sym in pairs:
         })
     snap["costs"] = {"typical_spread_pips": spread, "min_spread_pips": cost.get("min_spread"), "rollover_per_10k_long": cost.get("rollover_long"),
                      "rollover_per_10k_short": cost.get("rollover_short"), "as_of": costs.get("as_of"), "source": costs.get("source")}
+    cb, cq = COT.get(base), COT.get(quote)
+    bias = None
+    if cb and cq and cb["cot_index_52w"] is not None and cq["cot_index_52w"] is not None:
+        d = cb["cot_index_52w"] - cq["cot_index_52w"]
+        bias = {"score": round(d, 1), "reading": ("speculators favor " + base if d > 20 else "speculators favor " + quote if d < -20 else "mixed")}
+    snap["positioning"] = {"cot": {base: cb, quote: cq}, "cot_pair_bias": bias,
+                           "note": "COT index 0-100 = where this week's net speculative position sits in its 52-week range. Futures data, weekly (Tuesday positions, released Friday)."}
     cur = {base, quote, "CNY" if "CNH" in (base, quote) else base}
     upcoming = [e for e in calendar if e["currency"] in cur and e["time"] >= NOW - 3600 and e["impact"] in ("High", "Medium")]
     snap["next_events"] = upcoming[:5]
@@ -227,6 +266,7 @@ for sym in pairs:
     json.dump(snap, open(os.path.join(OUT, "snapshot", sym.replace("/", "") + ".json"), "w"), separators=(",", ":"))
     summary.append({"pair": sym, "price": price, "trend_daily": snap.get("trend", {}).get("daily"),
                     "atr_daily_pips": snap.get("atr14_pips", {}).get("daily"), "spread": spread,
+                    "cot_bias": bias["score"] if bias else None,
                     "news_lock": snap["news_lock"]["active"],
                     "next_high_impact": next((e["title"] + " " + datetime.fromtimestamp(e["time"], timezone.utc).strftime("%a %H:%MZ")
                                               for e in upcoming if e["impact"] == "High"), None)})

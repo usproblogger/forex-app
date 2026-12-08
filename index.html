@@ -282,6 +282,7 @@
           <div id="newsLock" class="news-lock" style="display:none;"></div>
           <div class="bt-box" id="infoBox">
             <div class="bt-grid" id="costGrid"></div>
+            <div id="cotLine" class="bt-note" style="margin:0.4rem 0;"></div>
             <div id="eventsList"></div>
             <p class="bt-note" id="snapLink"></p>
           </div>
@@ -447,7 +448,10 @@
           Object.keys(intraCache).forEach(k => delete intraCache[k]);
         } catch (e) {}
       }
-      let COSTS = {}, COSTS_INFO = {}, CALENDAR = [], CAL_TIME = 0;
+      let COSTS = {}, COSTS_INFO = {}, CALENDAR = [], CAL_TIME = 0, COT = {};
+      async function loadCot() {
+        try { COT = (await (await fetch(DATA_BASE + "cot.json?t=" + Math.floor(Date.now() / 3.6e6))).json()).currencies || {}; } catch (e) {}
+      }
       async function loadCosts() {
         try {
           const j = await (await fetch("data/costs.json?t=" + Math.floor(Date.now() / 3.6e6))).json();
@@ -472,6 +476,18 @@
           box("Typical spread", c.typical_spread !== undefined ? c.typical_spread + " pips" : "n/a") +
           box("Rollover long / night", roll(c.rollover_long)) +
           box("Rollover short / night", roll(c.rollover_short));
+        const cotTxt = ccy => {
+          const c = COT[ccy]; if (!c) return null;
+          const chg = (c.change_week >= 0 ? "+" : "") + c.change_week.toLocaleString();
+          return "<b>" + ccy + "</b> " + c.spec_pct_long + "% long, 52-wk index " + Math.round(c.cot_index_52w) + "/100 (" + chg + " contracts this week)";
+        };
+        const parts = [cotTxt(pair.base), cotTxt(pair.quote)].filter(Boolean);
+        const cb = COT[pair.base], cq = COT[pair.quote];
+        let lean = "";
+        if (cb && cq) { const d = cb.cot_index_52w - cq.cot_index_52w; lean = d > 20 ? " Speculators lean " + pair.base + "." : d < -20 ? " Speculators lean " + pair.quote + "." : " No clear lean."; }
+        document.getElementById("cotLine").innerHTML = parts.length
+          ? "Futures speculators (CFTC, week of " + (cb || cq).report_date + "): " + parts.join(" · ") + "." + lean
+          : "No CFTC futures data for " + pair.base + " or " + pair.quote + ".";
         const now = Date.now() / 1000;
         const evs = pairEvents(pair).filter(e => e.time >= now - 3600 && e.impact !== "Holiday" && e.impact !== "Low").slice(0, 6);
         const fmt = t => new Date(t * 1000).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" });
@@ -1177,7 +1193,7 @@
       updateReloadLabel();
       runCalibrationAndMonteCarlo();
       renderDirectory();
-      Promise.all([loadLive(), loadFresh(), loadCosts(), loadCalendar()]).then(() => {
+      Promise.all([loadLive(), loadFresh(), loadCosts(), loadCalendar(), loadCot()]).then(() => {
         runCalibrationAndMonteCarlo();
         generateAndDrawPriceAction();
         renderDirectory();
