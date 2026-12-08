@@ -107,7 +107,7 @@
     .metric-box .v { font-size: 1.05rem; font-weight: 700; margin-top: 2px; }
     canvas {
       width: 100%;
-      height: 270px;
+      height: auto;
       background: #0b1120;
       border: 1px solid var(--border);
       border-radius: 8px;
@@ -202,7 +202,7 @@
     <header>
       <div>
         <h1>Global Forex Pairs & Quant Lab</h1>
-        <p class="subtitle">Zero-API FX directory, Stochastic Price Engine, S&D + BoS Detector & Monte Carlo Simulator</p>
+        <p class="subtitle">Live FX rates, real ECB daily charts, S&amp;D + BoS detector &amp; Monte Carlo simulator</p>
       </div>
       <div class="tabs">
         <button class="tab-btn active" type="button" data-tab="labView">5-Method Quant Lab</button>
@@ -218,6 +218,20 @@
           <div class="field">
             <label>Currency Pair</label>
             <select id="pairSelect"></select>
+          </div>
+          <div class="field">
+            <label>Chart Data</label>
+            <select id="modeSelect">
+              <option value="real" selected>Real prices (ECB daily)</option>
+              <option value="sim">Simulated (random practice path)</option>
+            </select>
+          </div>
+          <div class="field" id="tfField">
+            <label>Timeframe</label>
+            <select id="tfSelect">
+              <option value="daily" selected>Daily candles (last 6 months)</option>
+              <option value="weekly">Weekly candles (last 2 years)</option>
+            </select>
           </div>
           <div class="field">
             <label>Account Balance ($) <span id="balVal">$10,000</span></label>
@@ -239,12 +253,12 @@
             <label>Est. Strategy Win Rate <span id="wrVal">48%</span></label>
             <input type="range" id="wrInput" min="20" max="80" step="1" value="48" />
           </div>
-          <div class="field">
-            <label>Stochastic Volatility <span id="volVal">Medium (12%)</span></label>
+          <div class="field" id="volField">
+            <label>Simulated Volatility <span id="volVal">Medium (12%)</span></label>
             <input type="range" id="volInput" min="4" max="30" step="1" value="12" />
           </div>
           <div style="display:flex; gap:0.5rem; margin-top:0.85rem;">
-            <button class="btn btn-primary" id="regenChartBtn" type="button" style="flex:1;">New Price Path</button>
+            <button class="btn btn-primary" id="regenChartBtn" type="button" style="flex:1;">Reload Chart</button>
             <button class="btn" id="rerunMcBtn" type="button" style="flex:1;">Run 250 Paths</button>
           </div>
         </aside>
@@ -252,8 +266,9 @@
         <div class="panel">
           <div class="metrics-row" id="calibratedMetrics"></div>
 
-          <h2>2. Stochastic Price Path + Supply/Demand + BoS & Retest</h2>
-          <canvas id="priceCanvas" width="820" height="270"></canvas>
+          <h2 id="chartTitle">2. Price Chart + Supply/Demand + BoS &amp; Retest</h2>
+          <canvas id="priceCanvas" width="820" height="290"></canvas>
+          <div class="legend" id="chartSource" style="margin-top:0.35rem;"></div>
           <div class="legend">
             <span><i class="dot" style="background:rgba(244,63,94,0.35);border:1px solid #f43f5e;"></i>Supply Zone</span>
             <span><i class="dot" style="background:rgba(34,197,94,0.35);border:1px solid #22c55e;"></i>Demand Zone</span>
@@ -385,27 +400,138 @@
         return Math.sqrt(-2.0 * Math.log(u)) * Math.cos(2.0 * Math.PI * v);
       }
 
-      // METHOD 1, 2, 3: Stochastic GBM Candles + Supply/Demand + BoS & Retest
-      function generateAndDrawPriceAction() {
-        const pair = ALL_PAIRS.find(p => p.symbol === pairSelect.value) || ALL_PAIRS[0];
-        const volPct = parseFloat(document.getElementById("volInput").value) / 100;
-        const n = 75;
-        const dt = 1 / 252;
-        const sigma = volPct;
-        const candles = [];
-        let price = pair.seedPrice;
+      // ---------- LIVE DATA ----------
+      // Latest rates: open.er-api.com (units per 1 USD, updated daily, ~160 currencies)
+      // History: Frankfurter (European Central Bank daily reference rates, ~30 currencies)
+      const FRANKFURTER = "https://api.frankfurter.dev/v1/";
+      const ECB_CCY = ["AUD","BRL","CAD","CHF","CNY","CZK","DKK","EUR","GBP","HKD","HUF","IDR","ILS","INR","ISK","JPY","KRW","MXN","MYR","NOK","NZD","PHP","PLN","RON","SEK","SGD","THB","TRY","USD","ZAR"];
+      const ecbCode = c => (c === "CNH" ? "CNY" : c); // ECB has onshore CNY only
+      let LIVE = null, LIVE_DATE = "";
+      const histCache = {};
 
+      function livePrice(pair) {
+        if (LIVE && LIVE[pair.base] && LIVE[pair.quote]) return LIVE[pair.quote] / LIVE[pair.base];
+        return pair.seedPrice;
+      }
+      function fmtPrice(pair, p) {
+        const d = p >= 100 ? 2 : p >= 10 ? 3 : 4;
+        return p.toFixed(pair.isJpy ? Math.min(d, 3) : d);
+      }
+      async function loadLive() {
+        try {
+          const r = await fetch("https://open.er-api.com/v6/latest/USD");
+          const j = await r.json();
+          if (j.result === "success") {
+            LIVE = j.rates;
+            LIVE_DATE = new Date(j.time_last_update_unix * 1000).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+          }
+        } catch (e) { LIVE = null; }
+      }
+      function hasHistory(pair) {
+        return ECB_CCY.includes(ecbCode(pair.base)) && ECB_CCY.includes(ecbCode(pair.quote));
+      }
+      async function loadHistory(pair) {
+        if (histCache[pair.symbol]) return histCache[pair.symbol];
+        const start = new Date(Date.now() - 2 * 366 * 864e5).toISOString().slice(0, 10);
+        const url = FRANKFURTER + start + "..?from=" + ecbCode(pair.base) + "&to=" + ecbCode(pair.quote);
+        const r = await fetch(url);
+        if (!r.ok) throw new Error("history " + r.status);
+        const j = await r.json();
+        const q = ecbCode(pair.quote);
+        const series = Object.keys(j.rates).sort().map(d => ({ date: d, close: j.rates[d][q] })).filter(x => x.close);
+        histCache[pair.symbol] = series;
+        return series;
+      }
+      function dailyCandles(series) {
+        const s = series.slice(-131);
+        const out = [];
+        for (let i = 1; i < s.length; i++) {
+          const open = s[i - 1].close, close = s[i].close;
+          out.push({ date: s[i].date, open, close, high: Math.max(open, close), low: Math.min(open, close) });
+        }
+        return out;
+      }
+      function weeklyCandles(series) {
+        const weeks = [];
+        let cur = null, key = "";
+        series.forEach(x => {
+          const d = new Date(x.date + "T00:00:00Z");
+          const monday = new Date(d.getTime() - ((d.getUTCDay() + 6) % 7) * 864e5).toISOString().slice(0, 10);
+          if (monday !== key) {
+            key = monday;
+            cur = { date: monday, open: x.close, high: x.close, low: x.close, close: x.close };
+            weeks.push(cur);
+          } else {
+            cur.high = Math.max(cur.high, x.close);
+            cur.low = Math.min(cur.low, x.close);
+            cur.close = x.close;
+          }
+        });
+        return weeks.slice(-104);
+      }
+      function realizedVol(series) {
+        const s = series.slice(-253);
+        const rets = [];
+        for (let i = 1; i < s.length; i++) rets.push(Math.log(s[i].close / s[i - 1].close));
+        if (rets.length < 20) return null;
+        const m = rets.reduce((a, b) => a + b, 0) / rets.length;
+        const v = rets.reduce((a, b) => a + (b - m) * (b - m), 0) / (rets.length - 1);
+        return Math.sqrt(v * 252) * 100;
+      }
+
+      function tfIsWeekly(c) { return c.length > 1 && c[1].date && (new Date(c[1].date) - new Date(c[0].date)) > 5 * 864e5; }
+
+      function simulatedCandles(pair) {
+        const sigma = parseFloat(document.getElementById("volInput").value) / 100;
+        const n = 75, dt = 1 / 252;
+        const candles = [];
+        let price = livePrice(pair);
         for (let i = 0; i < n; i++) {
           const open = price;
           const shock = sigma * Math.sqrt(dt) * randn();
           const close = open * Math.exp(-0.5 * sigma * sigma * dt + shock);
           const wickUp = Math.abs(randn()) * open * sigma * Math.sqrt(dt) * 0.65;
           const wickDn = Math.abs(randn()) * open * sigma * Math.sqrt(dt) * 0.65;
-          const high = Math.max(open, close) + wickUp;
-          const low = Math.min(open, close) - wickDn;
-          candles.push({ open, high, low, close });
+          candles.push({ date: "", open, close, high: Math.max(open, close) + wickUp, low: Math.min(open, close) - wickDn });
           price = close;
         }
+        return candles;
+      }
+
+      let chartToken = 0;
+      async function generateAndDrawPriceAction() {
+        const token = ++chartToken;
+        const pair = ALL_PAIRS.find(p => p.symbol === pairSelect.value) || ALL_PAIRS[0];
+        const mode = document.getElementById("modeSelect").value;
+        const tf = document.getElementById("tfSelect").value;
+        const src = document.getElementById("chartSource");
+        let candles, note;
+        if (mode === "real" && hasHistory(pair)) {
+          src.textContent = "Loading real prices...";
+          try {
+            const series = await loadHistory(pair);
+            if (token !== chartToken) return;
+            candles = tf === "weekly" ? weeklyCandles(series) : dailyCandles(series);
+            const last = series[series.length - 1];
+            const rv = realizedVol(series);
+            note = "Real data: European Central Bank daily reference rates (via Frankfurter), last fix " + last.date + " = " + fmtPrice(pair, last.close) +
+              (pair.base === "CNH" || pair.quote === "CNH" ? " (onshore CNY used for CNH)" : "") +
+              (tf === "daily" ? ". One fix a day, so daily candles have no wicks." : ". Weekly high/low come from the daily fixes.") +
+              (rv ? " Realized volatility (1y): " + rv.toFixed(1) + "%." : "");
+          } catch (e) {
+            candles = simulatedCandles(pair);
+            note = "Could not load history right now; showing a simulated path from today's rate.";
+          }
+        } else {
+          candles = simulatedCandles(pair);
+          note = mode === "real"
+            ? "No free daily history for " + pair.symbol + "; showing a simulated path starting at today's rate " + fmtPrice(pair, livePrice(pair)) + "."
+            : "Simulated practice path (random), starting at today's rate " + fmtPrice(pair, livePrice(pair)) + ".";
+        }
+        src.textContent = note;
+        document.getElementById("chartTitle").textContent = "2. " + pair.symbol + " " +
+          (note.startsWith("Real") ? (tf === "weekly" ? "Weekly" : "Daily") + " Chart" : "Simulated Path") + " + Supply/Demand + BoS & Retest";
+        const n = candles.length;
 
         // Detect Supply & Demand zones (strong impulse candle following a small base candle)
         const zones = [];
@@ -470,7 +596,7 @@
         const W = canvas.width, H = canvas.height;
         ctx.clearRect(0, 0, W, H);
 
-        const padL = 16, padR = 66, padT = 18, padB = 20;
+        const padL = 16, padR = 66, padT = 18, padB = 30;
         const plotW = W - padL - padR;
         const plotH = H - padT - padB;
         const minP = Math.min(...candles.map(c => c.low));
@@ -491,7 +617,19 @@
           ctx.moveTo(padL, y);
           ctx.lineTo(W - padR, y);
           ctx.stroke();
-          ctx.fillText(p.toFixed(pair.isJpy ? 2 : 4), W - padR + 6, y + 4);
+          ctx.fillText(fmtPrice(pair, p), W - padR + 6, y + 4);
+        }
+        // Date labels along the bottom (real data only)
+        if (candles[0].date) {
+          ctx.fillStyle = "#94a3b8";
+          const steps = 5;
+          for (let k = 0; k <= steps; k++) {
+            const idx = Math.round((n - 1) * k / steps);
+            const d = new Date(candles[idx].date + "T00:00:00Z");
+            const lbl = d.toLocaleDateString(undefined, { month: "short", day: "numeric", timeZone: "UTC" }) + (tfIsWeekly(candles) ? " '" + String(d.getUTCFullYear()).slice(2) : "");
+            const x = Math.min(Math.max(xOf(idx) - 18, padL), W - padR - 50);
+            ctx.fillText(lbl, x, H - 8);
+          }
         }
 
         // Draw Supply & Demand rectangles (limit to latest 4 zones for clarity)
@@ -557,7 +695,9 @@
         const rr = tpPips / slPips;
         const riskDollars = balance * (riskPct / 100);
         // Approximate standard lot pip value ($10/pip for USD quote, ~$6.60 for JPY quote)
-        const stdPipVal = pair.isJpy ? (1000 / pair.seedPrice) : 10;
+        // Pip value of 1 standard lot (100,000 units) in USD, from live rates
+        const pipQuote = 100000 * pair.pipSize;
+        const stdPipVal = (LIVE && LIVE[pair.quote]) ? pipQuote / LIVE[pair.quote] : (pair.isJpy ? (1000 / pair.seedPrice) : 10);
         const lotSize = riskDollars / (slPips * stdPipVal);
         const expectancyR = (winRate * rr) - (1 - winRate);
 
@@ -567,12 +707,16 @@
         document.getElementById("tpVal").textContent = tpPips + " pips (" + rr.toFixed(2) + "R)";
         document.getElementById("wrVal").textContent = Math.round(winRate * 100) + "%";
         document.getElementById("volVal").textContent = vol + "%";
+        const simMode = document.getElementById("modeSelect").value === "sim";
+        document.getElementById("volField").style.display = simMode ? "" : "none";
+        document.getElementById("tfField").style.display = simMode ? "none" : "";
 
         document.getElementById("calibratedMetrics").innerHTML =
           '<div class="metric-box"><div class="k">Calibrated Lot Size</div><div class="v">' + lotSize.toFixed(2) + ' lots</div></div>' +
           '<div class="metric-box"><div class="k">Risk / Reward</div><div class="v">1 : ' + rr.toFixed(2) + '</div></div>' +
           '<div class="metric-box"><div class="k">Expectancy / Trade</div><div class="v" style="color:' + (expectancyR >= 0 ? '#22c55e' : '#f43f5e') + ';">' + (expectancyR >= 0 ? '+' : '') + expectancyR.toFixed(2) + 'R</div></div>' +
-          '<div class="metric-box"><div class="k">Pip Precision</div><div class="v">' + pair.pipSize + '</div></div>';
+          '<div class="metric-box"><div class="k">Live Rate' + (LIVE_DATE ? ' (' + LIVE_DATE + ')' : '') + '</div><div class="v">' + fmtPrice(pair, livePrice(pair)) + '</div></div>' +
+          '<div class="metric-box"><div class="k">Pip Value / Lot</div><div class="v">$' + stdPipVal.toFixed(2) + '</div></div>';
 
         // Run 250 Monte Carlo paths over 100 trades
         const numPaths = 250;
@@ -681,6 +825,10 @@
         generateAndDrawPriceAction();
       });
       document.getElementById("regenChartBtn").addEventListener("click", generateAndDrawPriceAction);
+      ["modeSelect", "tfSelect"].forEach(id => document.getElementById(id).addEventListener("change", () => {
+        runCalibrationAndMonteCarlo();
+        generateAndDrawPriceAction();
+      }));
       document.getElementById("rerunMcBtn").addEventListener("click", runCalibrationAndMonteCarlo);
 
       // Directory view logic
@@ -710,9 +858,9 @@
               (p.nickname ? '<div class="name" style="color:#38bdf8;margin-top:2px;">Nickname: ' + p.nickname + '</div>' : '') +
             '</div>' +
             '<div class="meta">' +
-              '<span>Pip: ' + p.pipLabel + '</span>' +
+              '<span>' + (LIVE ? fmtPrice(p, livePrice(p)) + ' · ' : '') + 'Pip ' + p.pipSize + '</span>' +
               '<div class="card-actions">' +
-                '<button class="mini-btn" type="button" data-sim="' + p.symbol + '">Simulate</button>' +
+                '<button class="mini-btn" type="button" data-sim="' + p.symbol + '">Chart</button>' +
                 '<button class="mini-btn" type="button" data-copy="' + p.raw + '">Copy</button>' +
               '</div>' +
             '</div>' +
@@ -751,8 +899,8 @@
       });
 
       document.getElementById("exportCsvBtn").addEventListener("click", function () {
-        const rows = [["Symbol", "Ticker", "Category", "Description", "Pip Size", "Nickname"]];
-        getFiltered().forEach(p => rows.push([p.symbol, p.raw, p.category, p.description, p.pipLabel, p.nickname]));
+        const rows = [["Symbol", "Ticker", "Category", "Description", "Rate", "Pip Size", "Nickname"]];
+        getFiltered().forEach(p => rows.push([p.symbol, p.raw, p.category, p.description, LIVE ? fmtPrice(p, livePrice(p)) : "", p.pipLabel, p.nickname]));
         const csv = rows.map(r => r.map(v => '"' + v + '"').join(",")).join("\n");
         const a = document.createElement("a");
         a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
@@ -760,10 +908,14 @@
         a.click();
       });
 
-      // Initialize both views
+      // Initialize both views, then refresh with live rates
       runCalibrationAndMonteCarlo();
-      generateAndDrawPriceAction();
       renderDirectory();
+      loadLive().then(() => {
+        runCalibrationAndMonteCarlo();
+        generateAndDrawPriceAction();
+        renderDirectory();
+      });
     });
   </script>
 </body>
