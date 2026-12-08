@@ -121,6 +121,8 @@
       color: var(--muted);
       margin: 0.45rem 0 1rem;
     }
+    .news-lock { background: rgba(244,63,94,0.15); border: 1px solid #f43f5e; color: #fecdd3; border-radius: 8px; padding: 0.6rem 0.8rem; margin: 0.45rem 0; font-weight: 600; font-size: 0.85rem; }
+    .imp-High { color: #f43f5e; font-weight: 700; } .imp-Medium { color: #eab308; } .imp-Low { color: var(--muted); }
     .bt-box { background: #0b1120; border: 1px solid var(--border); border-radius: 8px; padding: 0.8rem; margin: 0.45rem 0 1rem; font-size: 0.85rem; }
     .bt-note { color: var(--muted); font-size: 0.78rem; margin: 0 0 0.6rem; }
     .bt-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 0.5rem; margin: 0.7rem 0; }
@@ -277,6 +279,12 @@
 
         <div class="panel">
           <div class="metrics-row" id="calibratedMetrics"></div>
+          <div id="newsLock" class="news-lock" style="display:none;"></div>
+          <div class="bt-box" id="infoBox">
+            <div class="bt-grid" id="costGrid"></div>
+            <div id="eventsList"></div>
+            <p class="bt-note" id="snapLink"></p>
+          </div>
 
           <h2 id="chartTitle">2. Price Chart + Supply/Demand + BoS &amp; Retest</h2>
           <canvas id="priceCanvas" width="820" height="290"></canvas>
@@ -439,6 +447,45 @@
           Object.keys(intraCache).forEach(k => delete intraCache[k]);
         } catch (e) {}
       }
+      let COSTS = {}, COSTS_INFO = {}, CALENDAR = [], CAL_TIME = 0;
+      async function loadCosts() {
+        try {
+          const j = await (await fetch("data/costs.json?t=" + Math.floor(Date.now() / 3.6e6))).json();
+          COSTS = j.pairs || {}; COSTS_INFO = j;
+        } catch (e) {}
+      }
+      async function loadCalendar() {
+        try {
+          const j = await (await fetch(DATA_BASE + "calendar.json?t=" + Date.now(), { cache: "no-store" })).json();
+          CALENDAR = j.events || []; CAL_TIME = j.updated * 1000;
+        } catch (e) {}
+      }
+      function pairEvents(pair) {
+        const cur = [pair.base, pair.quote].map(c => c === "CNH" ? "CNY" : c);
+        return CALENDAR.filter(e => cur.includes(e.currency));
+      }
+      function renderInfo(pair) {
+        const c = COSTS[pair.symbol] || {};
+        const box = (k, v) => '<div><div class="k">' + k + '</div><div class="v">' + v + '</div></div>';
+        const roll = v => v === undefined ? "n/a" : (v >= 0 ? "+$" : "-$") + Math.abs(v).toFixed(2);
+        document.getElementById("costGrid").innerHTML =
+          box("Typical spread", c.typical_spread !== undefined ? c.typical_spread + " pips" : "n/a") +
+          box("Rollover long / night", roll(c.rollover_long)) +
+          box("Rollover short / night", roll(c.rollover_short));
+        const now = Date.now() / 1000;
+        const evs = pairEvents(pair).filter(e => e.time >= now - 3600 && e.impact !== "Holiday" && e.impact !== "Low").slice(0, 6);
+        const fmt = t => new Date(t * 1000).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" });
+        document.getElementById("eventsList").innerHTML = evs.length
+          ? '<table class="bt-table"><thead><tr><th>When</th><th>Ccy</th><th>Event</th><th>Impact</th><th>Fcst</th><th>Prev</th></tr></thead><tbody>' +
+            evs.map(e => '<tr><td>' + fmt(e.time) + '</td><td>' + e.currency + '</td><td>' + e.title + (e.actual ? ' <b>(' + e.actual + ')</b>' : '') + '</td><td class="imp-' + e.impact + '">' + e.impact + '</td><td>' + (e.forecast || "") + '</td><td>' + (e.previous || "") + '</td></tr>').join("") + '</tbody></table>'
+          : '<p class="bt-note">' + (CALENDAR.length ? "No medium or high-impact news for " + pair.base + " or " + pair.quote + " the rest of this week." : "News calendar not loaded yet.") + '</p>';
+        const lock = pairEvents(pair).find(e => e.impact === "High" && Math.abs(e.time - now) <= 3600);
+        const nl = document.getElementById("newsLock");
+        nl.style.display = lock ? "" : "none";
+        if (lock) nl.textContent = "No new trades: high-impact news " + lock.currency + " " + lock.title + " at " + fmt(lock.time) + " (within 1 hour).";
+        document.getElementById("snapLink").innerHTML = 'Costs: FOREX.com standard account (spreads ' + (COSTS_INFO.as_of || "") + '). News: Forex Factory. Full snapshot for this pair: <a href="' +
+          DATA_BASE + 'snapshot/' + pair.raw + '.json" target="_blank" style="color:#38bdf8;">' + pair.raw + '.json</a>';
+      }
       async function loadIntraday(pair) {
         if (intraCache[pair.symbol]) return intraCache[pair.symbol];
         const r = await fetch(DATA_BASE + "intraday/" + pair.raw + ".json?t=" + FRESH_TIME, { cache: "no-store" });
@@ -597,6 +644,10 @@
 
       function backtest(candles, pair, slPips, tpPips, maxHold) {
         const sl = slPips * pair.pipSize, tp = tpPips * pair.pipSize, rr = tpPips / slPips;
+        const cost = COSTS[pair.symbol] || {};
+        const spreadR = (cost.typical_spread || 0) / slPips;
+        const usdPerQuote = (LIVE && LIVE[pair.quote]) ? 1 / LIVE[pair.quote] : null;
+        const risk10k = usdPerQuote ? slPips * pair.pipSize * 10000 * usdPerQuote : null;
         const trades = [];
         let busyUntil = -1;
         findRetests(candles).forEach(sig => {
@@ -622,6 +673,10 @@
             const move = (candles[exitIdx].close - entry) * (isBuy ? 1 : -1);
             r = move / sl; how = "Time exit";
           }
+          const nights = (new Date(candles[exitIdx].date) - new Date(candles[sig.idx].date)) / 864e5;
+          const roll = (isBuy ? cost.rollover_long : cost.rollover_short) || 0;
+          const rollR = risk10k ? roll * nights / risk10k : 0;
+          r = r - spreadR + rollR;
           trades.push({ date: candles[sig.idx].date, exitDate: candles[exitIdx].date, dir: sig.dir, entry, r, how });
           busyUntil = exitIdx;
         });
@@ -672,7 +727,7 @@
             box("Worst losing streak", maxStreak) +
           '</div>' +
           (open ? '<p class="bt-note">Signal still open: ' + (open.dir === "buy" ? "Buy" : "Sell") + ' from ' + open.date + ' at ' + fmtPrice(pair, open.entry) + '.</p>' : '') +
-          '<p class="bt-note">' + series[0].date + ' to ' + series[series.length - 1].date + ', daily ECB fixes, ' + slPips + '-pip stop, ' + tpPips + '-pip target, exit after 30 days if neither is hit. If a day touches both, it counts as a loss. Past results don\'t guarantee future ones.</p>' +
+          '<p class="bt-note">' + series[0].date + ' to ' + series[series.length - 1].date + ', daily ECB fixes, ' + slPips + '-pip stop, ' + tpPips + '-pip target, after costs (spread ' + ((COSTS[pair.symbol] || {}).typical_spread ?? 0) + ' pips + overnight rollover), exit after 30 days if neither is hit. If a day touches both, it counts as a loss. Past results don\'t guarantee future ones.</p>' +
           '<button class="btn" id="btUseWr" type="button">Use ' + (winRate * 100).toFixed(0) + '% in Monte Carlo</button>' +
           '<table class="bt-table"><thead><tr><th>Date</th><th>Side</th><th>Entry</th><th>Exit</th><th>Result</th></tr></thead><tbody>' + rows + '</tbody></table>';
         document.getElementById("btUseWr").addEventListener("click", () => {
@@ -896,6 +951,7 @@
         document.getElementById("volField").style.display = simMode ? "" : "none";
         document.getElementById("tfField").style.display = simMode ? "none" : "";
 
+        renderInfo(pair);
         document.getElementById("calibratedMetrics").innerHTML =
           '<div class="metric-box"><div class="k">Calibrated Lot Size</div><div class="v">' + lotSize.toFixed(2) + ' lots</div></div>' +
           '<div class="metric-box"><div class="k">Risk / Reward</div><div class="v">1 : ' + rr.toFixed(2) + '</div></div>' +
@@ -1121,7 +1177,7 @@
       updateReloadLabel();
       runCalibrationAndMonteCarlo();
       renderDirectory();
-      Promise.all([loadLive(), loadFresh()]).then(() => {
+      Promise.all([loadLive(), loadFresh(), loadCosts(), loadCalendar()]).then(() => {
         runCalibrationAndMonteCarlo();
         generateAndDrawPriceAction();
         renderDirectory();
@@ -1129,7 +1185,8 @@
       // Pick up new 15-minute data while the page stays open
       setInterval(async () => {
         const before = FRESH_TIME;
-        await loadFresh();
+        await Promise.all([loadFresh(), loadCalendar()]);
+        renderInfo(ALL_PAIRS.find(p => p.symbol === pairSelect.value) || ALL_PAIRS[0]);
         if (FRESH_TIME !== before) { runCalibrationAndMonteCarlo(); generateAndDrawPriceAction(); renderDirectory(); }
       }, 5 * 60 * 1000);
     });

@@ -1,0 +1,463 @@
+{
+ "as_of": "Spreads: Oct 2026 typical (FOREX.com, updated 2026-10-31). Rollover: 2026-12-08",
+ "source": "FOREX.com US public pricing pages (Standard spread-only account)",
+ "units": "spreads in pips as FOREX.com quotes them; rollover in USD per night per 10,000 units (Wednesday usually x3)",
+ "pairs": {
+  "AUD/CAD": {
+   "typical_spread": 2.6,
+   "min_spread": 2.1,
+   "rollover_long": 0.19,
+   "rollover_short": -0.68
+  },
+  "AUD/CHF": {
+   "typical_spread": 2.2,
+   "min_spread": 1.8,
+   "rollover_long": 0.7,
+   "rollover_short": -1.17
+  },
+  "AUD/CNH": {
+   "typical_spread": 16.2,
+   "min_spread": 1.5,
+   "rollover_long": 0.39,
+   "rollover_short": -0.9
+  },
+  "AUD/JPY": {
+   "typical_spread": 2.6,
+   "min_spread": 2.0,
+   "rollover_long": 0.45,
+   "rollover_short": -0.92
+  },
+  "AUD/NOK": {
+   "typical_spread": 36.4,
+   "min_spread": 2.0,
+   "rollover_long": -0.14,
+   "rollover_short": -0.32
+  },
+  "AUD/NZD": {
+   "typical_spread": 4.1,
+   "min_spread": 3.3,
+   "rollover_long": 0.12,
+   "rollover_short": -0.59
+  },
+  "AUD/PLN": {
+   "typical_spread": 21.0,
+   "min_spread": 2.5,
+   "rollover_long": -0.02,
+   "rollover_short": -0.45
+  },
+  "AUD/SGD": {
+   "typical_spread": 8.3,
+   "min_spread": 0.8,
+   "rollover_long": 0.28,
+   "rollover_short": -0.81
+  },
+  "AUD/USD": {
+   "typical_spread": 1.6,
+   "min_spread": 1.3,
+   "rollover_long": -0.1,
+   "rollover_short": -0.37
+  },
+  "CAD/CHF": {
+   "typical_spread": 2.4,
+   "min_spread": 2.1,
+   "rollover_long": 0.29,
+   "rollover_short": -0.77
+  },
+  "CAD/JPY": {
+   "typical_spread": 3.8,
+   "min_spread": 3.2,
+   "rollover_long": 0.02,
+   "rollover_short": -0.51
+  },
+  "CAD/NOK": {
+   "typical_spread": 32.0,
+   "min_spread": 2.0,
+   "rollover_long": -0.61,
+   "rollover_short": 0.13
+  },
+  "EUR/GBP": {
+   "typical_spread": 1.7,
+   "min_spread": 1.3,
+   "rollover_long": -0.78,
+   "rollover_short": 0.03
+  },
+  "EUR/HKD": {
+   "typical_spread": 16.0,
+   "min_spread": 1.0,
+   "rollover_long": -0.6,
+   "rollover_short": -0.32
+  },
+  "EUR/HUF": {
+   "typical_spread": 14.1,
+   "min_spread": 3.5,
+   "rollover_long": -1.44,
+   "rollover_short": 0.19
+  },
+  "EUR/JPY": {
+   "typical_spread": 2.5,
+   "min_spread": 1.5,
+   "rollover_long": 0.05,
+   "rollover_short": -0.8
+  },
+  "EUR/MXN": {
+   "typical_spread": 200.6,
+   "min_spread": 3.5,
+   "rollover_long": -1.58,
+   "rollover_short": 0.82
+  },
+  "EUR/NOK": {
+   "typical_spread": 48.6,
+   "min_spread": 6.0,
+   "rollover_long": -0.93,
+   "rollover_short": 0.19
+  },
+  "EUR/NZD": {
+   "typical_spread": 6.3,
+   "min_spread": 4.4,
+   "rollover_long": -0.5,
+   "rollover_short": -0.26
+  },
+  "EUR/PLN": {
+   "typical_spread": 16.1,
+   "min_spread": 2.0,
+   "rollover_long": -0.72,
+   "rollover_short": -0.02
+  },
+  "EUR/SEK": {
+   "typical_spread": 35.3,
+   "min_spread": 5.0,
+   "rollover_long": -0.19,
+   "rollover_short": -0.54
+  },
+  "EUR/SGD": {
+   "typical_spread": 4.0,
+   "min_spread": 0.4,
+   "rollover_long": -0.22,
+   "rollover_short": -0.61
+  },
+  "EUR/TRY": {
+   "typical_spread": 394.2,
+   "min_spread": 45.0,
+   "rollover_long": -11.78,
+   "rollover_short": 7.76
+  },
+  "EUR/USD": {
+   "typical_spread": 1.5,
+   "min_spread": 1.2,
+   "rollover_long": -0.86,
+   "rollover_short": 0.1
+  },
+  "EUR/ZAR": {
+   "typical_spread": 85.9,
+   "min_spread": 5.0,
+   "rollover_long": -2.18,
+   "rollover_short": 0.95
+  },
+  "GBP/AUD": {
+   "typical_spread": 6.3,
+   "min_spread": 4.8,
+   "rollover_long": -0.8,
+   "rollover_short": -0.08
+  },
+  "GBP/CAD": {
+   "typical_spread": 4.9,
+   "min_spread": 4.0,
+   "rollover_long": 0.04,
+   "rollover_short": -0.97
+  },
+  "GBP/CHF": {
+   "typical_spread": 3.9,
+   "min_spread": 3.2,
+   "rollover_long": 1.05,
+   "rollover_short": -1.93
+  },
+  "GBP/DKK": {
+   "typical_spread": 46.0,
+   "min_spread": 3.0,
+   "rollover_long": 0.21,
+   "rollover_short": -1.11
+  },
+  "GBP/HKD": {
+   "typical_spread": 25.0,
+   "min_spread": 2.0,
+   "rollover_long": -0.23,
+   "rollover_short": -0.86
+  },
+  "GBP/JPY": {
+   "typical_spread": 4.0,
+   "min_spread": 2.7,
+   "rollover_long": 0.54,
+   "rollover_short": -1.44
+  },
+  "GBP/MXN": {
+   "typical_spread": 226.0,
+   "min_spread": 7.0,
+   "rollover_long": -1.4,
+   "rollover_short": 0.5
+  },
+  "GBP/NOK": {
+   "typical_spread": 104.5,
+   "min_spread": 5.0,
+   "rollover_long": -0.63,
+   "rollover_short": -0.26
+  },
+  "GBP/NZD": {
+   "typical_spread": 6.3,
+   "min_spread": 3.2,
+   "rollover_long": -0.11,
+   "rollover_short": -0.79
+  },
+  "GBP/PLN": {
+   "typical_spread": 48.3,
+   "min_spread": 4.0,
+   "rollover_long": -0.38,
+   "rollover_short": -0.52
+  },
+  "GBP/SEK": {
+   "typical_spread": 76.9,
+   "min_spread": 5.0,
+   "rollover_long": 0.26,
+   "rollover_short": -1.14
+  },
+  "GBP/SGD": {
+   "typical_spread": 9.2,
+   "min_spread": 0.8,
+   "rollover_long": 0.22,
+   "rollover_short": -1.22
+  },
+  "GBP/USD": {
+   "typical_spread": 2.1,
+   "min_spread": 1.5,
+   "rollover_long": -0.54,
+   "rollover_short": -0.36
+  },
+  "GBP/ZAR": {
+   "typical_spread": 212.6,
+   "min_spread": 6.0,
+   "rollover_long": -2.13,
+   "rollover_short": 0.66
+  },
+  "HKD/JPY": {
+   "typical_spread": 25.0,
+   "min_spread": 2.0,
+   "rollover_long": 0.01,
+   "rollover_short": -0.12
+  },
+  "NOK/DKK": {
+   "typical_spread": 9.1,
+   "min_spread": 1.6,
+   "rollover_long": 0.03,
+   "rollover_short": -0.1
+  },
+  "NOK/JPY": {
+   "typical_spread": 100.0,
+   "min_spread": 5.0,
+   "rollover_long": 0.06,
+   "rollover_short": -0.13
+  },
+  "NOK/SEK": {
+   "typical_spread": 16.8,
+   "min_spread": 1.6,
+   "rollover_long": 0.03,
+   "rollover_short": -0.1
+  },
+  "NZD/CAD": {
+   "typical_spread": 3.8,
+   "min_spread": 3.0,
+   "rollover_long": -0.13,
+   "rollover_short": -0.27
+  },
+  "NZD/CHF": {
+   "typical_spread": 3.4,
+   "min_spread": 3.0,
+   "rollover_long": 0.29,
+   "rollover_short": -0.67
+  },
+  "NZD/JPY": {
+   "typical_spread": 3.6,
+   "min_spread": 2.9,
+   "rollover_long": 0.08,
+   "rollover_short": -0.47
+  },
+  "NZD/USD": {
+   "typical_spread": 2.3,
+   "min_spread": 2.0,
+   "rollover_long": -0.38,
+   "rollover_short": -0.02
+  },
+  "SGD/HKD": {
+   "typical_spread": 38.0,
+   "min_spread": 2.0,
+   "rollover_long": -0.58,
+   "rollover_short": -0.09
+  },
+  "SGD/JPY": {
+   "typical_spread": 5.0,
+   "min_spread": 0.8,
+   "rollover_long": -0.13,
+   "rollover_short": -0.45
+  },
+  "TRY/JPY": {
+   "typical_spread": 11.8,
+   "min_spread": 0.7,
+   "rollover_long": 0.15,
+   "rollover_short": -0.22
+  },
+  "USD/CAD": {
+   "typical_spread": 2.5,
+   "min_spread": 2.0,
+   "rollover_long": 0.11,
+   "rollover_short": -0.78
+  },
+  "USD/CHF": {
+   "typical_spread": 2.1,
+   "min_spread": 1.7,
+   "rollover_long": 0.89,
+   "rollover_short": -1.54
+  },
+  "USD/CNH": {
+   "typical_spread": 6.1,
+   "min_spread": 0.8,
+   "rollover_long": 0.41,
+   "rollover_short": -1.14
+  },
+  "USD/CZK": {
+   "typical_spread": 8.0,
+   "min_spread": 2.5,
+   "rollover_long": -0.46,
+   "rollover_short": -0.62
+  },
+  "USD/DKK": {
+   "typical_spread": 6.2,
+   "min_spread": 3.6,
+   "rollover_long": 0.25,
+   "rollover_short": -0.91
+  },
+  "USD/HKD": {
+   "typical_spread": 13.9,
+   "min_spread": 13.0,
+   "rollover_long": -0.09,
+   "rollover_short": -0.72
+  },
+  "USD/HUF": {
+   "typical_spread": 14.6,
+   "min_spread": 3.0,
+   "rollover_long": -0.87,
+   "rollover_short": -0.26
+  },
+  "USD/ILS": {
+   "typical_spread": 69.4,
+   "min_spread": 4.0,
+   "rollover_long": -0.09,
+   "rollover_short": -0.67
+  },
+  "USD/JPY": {
+   "typical_spread": 1.6,
+   "min_spread": 1.1,
+   "rollover_long": 0.5,
+   "rollover_short": -1.17
+  },
+  "USD/MXN": {
+   "typical_spread": 50.9,
+   "min_spread": 5.0,
+   "rollover_long": -1.0,
+   "rollover_short": 0.33
+  },
+  "USD/NOK": {
+   "typical_spread": 45.6,
+   "min_spread": 6.0,
+   "rollover_long": -0.4,
+   "rollover_short": -0.25
+  },
+  "USD/PLN": {
+   "typical_spread": 10.8,
+   "min_spread": 4.6,
+   "rollover_long": -0.21,
+   "rollover_short": -0.45
+  },
+  "USD/SEK": {
+   "typical_spread": 39.8,
+   "min_spread": 5.0,
+   "rollover_long": 0.28,
+   "rollover_short": -0.93
+  },
+  "USD/SGD": {
+   "typical_spread": 5.9,
+   "min_spread": 5.2,
+   "rollover_long": 0.27,
+   "rollover_short": -0.98
+  },
+  "USD/THB": {
+   "typical_spread": 3.8,
+   "min_spread": 3.0,
+   "rollover_long": -16.14,
+   "rollover_short": -22.76
+  },
+  "USD/TRY": {
+   "typical_spread": 89.8,
+   "min_spread": 45.0,
+   "rollover_long": -9.69,
+   "rollover_short": 6.79
+  },
+  "USD/ZAR": {
+   "typical_spread": 99.2,
+   "min_spread": 4.0,
+   "rollover_long": -1.55,
+   "rollover_short": 0.46
+  },
+  "ZAR/JPY": {
+   "typical_spread": 2.2,
+   "min_spread": 0.1,
+   "rollover_long": 0.07,
+   "rollover_short": -0.14
+  },
+  "CAD/PLN": {
+   "rollover_long": -0.48,
+   "rollover_short": -0.01
+  },
+  "CHF/HUF": {
+   "rollover_long": -2.47,
+   "rollover_short": 1.09
+  },
+  "CHF/JPY": {
+   "rollover_long": -0.86,
+   "rollover_short": 0.03
+  },
+  "CHF/NOK": {
+   "rollover_long": -1.91,
+   "rollover_short": 1.1
+  },
+  "CHF/PLN": {
+   "rollover_long": -1.69,
+   "rollover_short": 0.87
+  },
+  "CNH/JPY": {
+   "rollover_long": -0.04,
+   "rollover_short": -0.06
+  },
+  "EUR/AUD": {
+   "rollover_long": -1.07,
+   "rollover_short": 0.34
+  },
+  "EUR/CAD": {
+   "rollover_long": -0.38,
+   "rollover_short": -0.41
+  },
+  "EUR/CHF": {
+   "rollover_long": 0.47,
+   "rollover_short": -1.21
+  },
+  "EUR/CNH": {
+   "rollover_long": -0.04,
+   "rollover_short": -0.76
+  },
+  "EUR/CZK": {
+   "rollover_long": -1.0,
+   "rollover_short": -0.21
+  },
+  "EUR/DKK": {
+   "rollover_long": -0.22,
+   "rollover_short": -0.52
+  }
+ }
+}

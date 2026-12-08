@@ -127,7 +127,9 @@ def structure(c, L=2):
             last_l = None
     return bos, retests, highs, lows
 
-def backtest(c, pip, sl_pips, tp_pips, spread_pips=0.0, max_hold=30):
+def backtest(c, pip, sl_pips, tp_pips, spread_pips=0.0, roll_long=0.0, roll_short=0.0, usd_per_quote=None, max_hold=30):
+    """Results in R after costs: spread (pips) and nightly rollover (USD per 10k units)."""
+    risk_usd_10k = sl_pips * pip * 10000 * usd_per_quote if usd_per_quote else None
     sl, tp = sl_pips * pip, tp_pips * pip
     cost_r = spread_pips / sl_pips if sl_pips else 0
     _, retests, _, _ = structure(c)
@@ -145,7 +147,10 @@ def backtest(c, pip, sl_pips, tp_pips, spread_pips=0.0, max_hold=30):
             k_exit = idx + max_hold
             if k_exit >= len(c): break
             r = (c[k_exit]["c"] - e) * (1 if buy else -1) / sl
-        res.append(r - cost_r); busy = k_exit
+        nights = (c[k_exit]["t"] - c[idx]["t"]) / 86400
+        roll = (roll_long if buy else roll_short) or 0.0
+        roll_r = (roll * nights / risk_usd_10k) if risk_usd_10k else 0.0
+        res.append(r - cost_r + roll_r); busy = k_exit
     if not res:
         return None
     return {"trades": len(res), "win_rate": round(sum(1 for r in res if r > 0) / len(res), 3),
@@ -176,6 +181,12 @@ for sym in pairs:
             hc.append(dict(x))
     cost = costs.get("pairs", {}).get(sym, {})
     spread = cost.get("typical_spread")
+    def usd_per(ccy):
+        if ccy == "USD": return 1.0
+        if f"USD/{ccy}" in live["pairs"]: return 1 / live["pairs"][f"USD/{ccy}"]["price"]
+        if f"{ccy}/USD" in live["pairs"]: return live["pairs"][f"{ccy}/USD"]["price"]
+        return None
+    upq = usd_per(quote)
     if dc:
         closes = [x["c"] for x in dc]
         s20, s50, s200 = sma(closes, 20), sma(closes, 50), sma(closes, 200)
@@ -202,10 +213,10 @@ for sym in pairs:
             "resistance": res_lv, "support": sup_lv,
             "last_bos_daily": {"direction": last_bos[0], "date": datetime.fromtimestamp(dc[last_bos[1]]["t"], timezone.utc).strftime("%Y-%m-%d"),
                                "level": sig(last_bos[2])} if last_bos else None,
-            "backtest_daily_1y": {"stop_pips": 25, "target_pips": 50, "spread_pips_included": spread or 0,
-                                  **(backtest(dc, pip, 25, 50, spread or 0) or {"trades": 0})},
+            "backtest_daily_1y": {"stop_pips": 25, "target_pips": 50, "spread_pips_included": spread or 0, "rollover_included": cost.get("rollover_long") is not None,
+                                  **(backtest(dc, pip, 25, 50, spread or 0, cost.get("rollover_long"), cost.get("rollover_short"), upq) or {"trades": 0})},
         })
-    snap["costs"] = {"typical_spread_pips": spread, "rollover_per_10k_long": cost.get("rollover_long"),
+    snap["costs"] = {"typical_spread_pips": spread, "min_spread_pips": cost.get("min_spread"), "rollover_per_10k_long": cost.get("rollover_long"),
                      "rollover_per_10k_short": cost.get("rollover_short"), "as_of": costs.get("as_of"), "source": costs.get("source")}
     cur = {base, quote, "CNY" if "CNH" in (base, quote) else base}
     upcoming = [e for e in calendar if e["currency"] in cur and e["time"] >= NOW - 3600 and e["impact"] in ("High", "Medium")]
