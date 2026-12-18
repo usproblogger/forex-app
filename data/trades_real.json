@@ -1,0 +1,8 @@
+{
+ "note": "Real FOREX.com trades, hand-maintained by Hark. Pair, side, entry, stop, target, open time (America/Chicago) and result only. No sizes, balances or account numbers. result: Open, W or L. Leave Open to let the workflow grade it from prices (target first = W, stop first = L); set W/L with closed_chicago to override.",
+ "trades": [
+  {"id": "R1", "pair": "AUD/USD", "side": "Buy", "entry": 0.66439, "stop": 0.63106, "target": 0.69772, "opened_chicago": "2026-12-14 10:59", "opened_note": "Seen open on FOREX.com at this time; actual open may be earlier.", "result": "Open"},
+  {"id": "R2", "pair": "EUR/GBP", "side": "Sell", "entry": 0.83510, "stop": 0.83814, "target": 0.83286, "opened_chicago": "2026-12-14 10:59", "opened_note": "Seen open on FOREX.com at this time; actual open may be earlier.", "result": "Open"},
+  {"id": "R3", "pair": "EUR/USD", "side": "Buy", "entry": 1.07426, "stop": 1.06781, "target": 1.08141, "opened_chicago": "2026-12-14 10:59", "opened_note": "Seen open on FOREX.com at this time; actual open may be earlier.", "result": "Open"}
+ ]
+}

@@ -34,6 +34,8 @@ jobs:
         run: |
           python scripts/event_history.py || true
           python scripts/build_snapshot.py
+      - name: Trades as games (simulated replay of hourly candles + real FOREX.com trades from data/trades_real.json)
+        run: python scripts/trade_history.py
       - name: Open a GitHub issue for any price alert that triggered (data/alerts.json)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -46,6 +48,12 @@ jobs:
               title = f"Price alert: {a['pair']} {side} (now {a['price']})"
               subprocess.run(["gh", "issue", "create", "--title", title, "--body", (a.get("note") or "") + "\n\nSet in data/alerts.json."], check=False)
           PY
+      - name: Copy the site into the data branch (so GitHub Pages can serve it from `data` while the repo is private)
+        run: |
+          cp index.html out/index.html
+          mkdir -p out/data
+          cp data/*.json out/data/
+          touch out/.nojekyll
       - name: Publish to data branch (one commit, overwritten each time so the repo stays small)
         run: |
           cd out

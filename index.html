@@ -38,7 +38,7 @@
     }
     h1 { font-size: 1.45rem; font-weight: 700; }
     .subtitle { color: var(--muted); font-size: 0.88rem; }
-    .tabs { display: flex; gap: 0.5rem; }
+    .tabs { display: flex; flex-wrap: wrap; gap: 0.5rem; }
     .tab-btn, .btn {
       padding: 0.55rem 1rem;
       border-radius: 8px;
@@ -207,7 +207,37 @@
       cursor: pointer;
     }
     .mini-btn:hover { border-color: var(--accent); color: var(--accent); }
+    /* Trades as games (Trade Edge / Trade History) */
+    .tg-bar { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; margin-bottom: 0.8rem; }
+    .tg-bar select, .tg-bar input[type="search"] { width: auto; flex: 0 1 auto; padding: 0.45rem 0.7rem; border-radius: 8px; border: 1px solid var(--border); background: var(--card); color: var(--text); font-size: 0.85rem; }
+    .tg-rec { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 0.7rem 0.9rem; margin-bottom: 0.8rem; font-size: 0.85rem; }
+    .tg-rec .big { font-weight: 700; font-size: 1rem; margin-right: 0.4rem; }
+    .tg-rec .sub { color: var(--muted); font-size: 0.78rem; margin-top: 0.25rem; }
+    .tg-wrap { overflow-x: auto; background: var(--card); border: 1px solid var(--border); border-radius: 10px; }
+    .tg-table { width: 100%; border-collapse: collapse; font-size: 0.8rem; }
+    .tg-table th, .tg-table td { padding: 0.5rem 0.55rem; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
+    .tg-table th { background: #182130; color: var(--muted); font-weight: 600; cursor: pointer; user-select: none; white-space: nowrap; }
+    .tg-table th:hover { color: var(--text); }
+    .tg-table tr:hover td { background: #192233; }
+    .tg-table td.num { text-align: center; }
+    .tg-small { color: var(--muted); font-size: 0.72rem; white-space: nowrap; }
+    .pill { display: inline-block; padding: 2px 8px; border-radius: 999px; font-weight: 700; font-size: 0.75rem; white-space: nowrap; }
+    .s-hi { background: rgba(34,197,94,0.18); color: #22c55e; } .s-mid { background: rgba(234,179,8,0.18); color: #eab308; } .s-lo { background: rgba(148,163,184,0.15); color: var(--muted); }
+    .r-W { background: rgba(34,197,94,0.2); color: #22c55e; } .r-L { background: rgba(244,63,94,0.2); color: #f43f5e; } .r-Open { background: rgba(56,189,248,0.18); color: #38bdf8; }
+    .src-Real { background: #38bdf8; color: #0f172a; } .src-Simulated { background: rgba(148,163,184,0.18); color: #cbd5e1; }
+    .tg-pages { margin: 0.7rem 0; text-align: center; }
+    .tg-pages button { margin: 2px; }
+    .tg-legend { margin-top: 1rem; background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 0.8rem 1rem; font-size: 0.8rem; color: var(--muted); }
+    .tg-legend h3 { font-size: 0.9rem; color: var(--text); margin-bottom: 0.5rem; }
+    .tg-legend .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 0.4rem 1.1rem; }
+    .tg-legend b { color: var(--text); }
   </style>
+  <script>
+    window.FX_RAW = "https://raw.githubusercontent.com/usproblogger/forex-app/data/";
+    window.FX_BASE = fetch("live.json?probe=" + Date.now(), { cache: "no-store" })
+      .then(r => (r.ok && /json/.test(r.headers.get("content-type") || "")) ? "" : window.FX_RAW)
+      .catch(() => window.FX_RAW);
+  </script>
 </head>
 <body>
   <div class="container">
@@ -219,6 +249,8 @@
       <div class="tabs">
         <button class="tab-btn active" type="button" data-tab="labView">5-Method Quant Lab</button>
         <button class="tab-btn" type="button" data-tab="dirView">All Pairs Directory (89)</button>
+        <button class="tab-btn" type="button" data-tab="edgeView">Trade Edge</button>
+        <button class="tab-btn" type="button" data-tab="histView">Trade History</button>
       </div>
     </header>
 
@@ -367,6 +399,33 @@
       <div class="stats" id="statsBar"></div>
       <main class="grid" id="pairsGrid"></main>
     </section>
+
+    <!-- VIEW 3: TRADE EDGE (open setups, each trade is a game) -->
+    <section id="edgeView" class="view">
+      <div class="tg-rec" id="edgeRec">Loading trades...</div>
+      <div class="tg-bar">
+        <select id="edgeSrc"><option value="All">Real + Simulated</option><option value="Real">Real only</option><option value="Simulated">Simulated only</option></select>
+        <select id="edgeMethod"><option value="All">Any method</option></select>
+        <input type="search" id="edgeSearch" placeholder="Pair, e.g. EUR/USD" />
+      </div>
+      <div class="tg-wrap"><table class="tg-table"><thead id="edgeHead"></thead><tbody id="edgeBody"><tr><td>Loading...</td></tr></tbody></table></div>
+      <div class="tg-legend" id="edgeLegend"></div>
+    </section>
+
+    <!-- VIEW 4: TRADE HISTORY (graded trades) -->
+    <section id="histView" class="view">
+      <div class="tg-rec" id="histRec">Loading trades...</div>
+      <div class="tg-bar">
+        <select id="histSrc"><option value="All">Real + Simulated</option><option value="Real">Real only</option><option value="Simulated">Simulated only</option></select>
+        <select id="histMethod"><option value="All">Any method</option></select>
+        <select id="histRes"><option value="All">W and L</option><option value="W">Wins</option><option value="L">Losses</option></select>
+        <input type="search" id="histSearch" placeholder="Pair, e.g. EUR/USD" />
+        <button class="btn" id="histAll" type="button">Load full simulated history</button>
+      </div>
+      <div class="tg-wrap"><table class="tg-table"><thead id="histHead"></thead><tbody id="histBody"><tr><td>Loading...</td></tr></tbody></table></div>
+      <div class="tg-pages" id="histPages"></div>
+      <div class="tg-legend" id="histLegend"></div>
+    </section>
   </div>
 
   <script>
@@ -477,12 +536,16 @@
       const ecbCode = c => (c === "CNH" ? "CNY" : c); // ECB has onshore CNY only
       let LIVE = null, LIVE_DATE = "";
       // 15-minute data, refreshed about every 15 min by a GitHub Action (see scripts/fetch_fx.py)
-      const DATA_BASE = "https://raw.githubusercontent.com/usproblogger/forex-app/data/";
+      // Data lives on the published `data` branch. When Pages serves that branch, files load from this site (works with a private repo);
+      // otherwise fall back to raw.githubusercontent.com (public repo only).
+      let DATA_BASE = window.FX_RAW;
+      window.FX_BASE.then(b => { DATA_BASE = b; });
+      const dfetch = (path, opts) => window.FX_BASE.then(b => { DATA_BASE = b; return fetch(b + path, opts); });
       let FRESH = null, FRESH_TIME = 0;
       const intraCache = {};
       async function loadFresh() {
         try {
-          const r = await fetch(DATA_BASE + "live.json?t=" + Date.now(), { cache: "no-store" });
+          const r = await dfetch("live.json?t=" + Date.now(), { cache: "no-store" });
           if (!r.ok) return;
           const j = await r.json();
           FRESH = j.pairs; FRESH_TIME = j.updated * 1000;
@@ -491,7 +554,7 @@
       }
       let COSTS = {}, COSTS_INFO = {}, CALENDAR = [], CAL_TIME = 0, COT = {};
       async function loadCot() {
-        try { COT = (await (await fetch(DATA_BASE + "cot.json?t=" + Math.floor(Date.now() / 3.6e6))).json()).currencies || {}; } catch (e) {}
+        try { COT = (await (await dfetch("cot.json?t=" + Math.floor(Date.now() / 3.6e6))).json()).currencies || {}; } catch (e) {}
       }
       async function loadCosts() {
         try {
@@ -501,7 +564,7 @@
       }
       async function loadCalendar() {
         try {
-          const j = await (await fetch(DATA_BASE + "calendar.json?t=" + Date.now(), { cache: "no-store" })).json();
+          const j = await (await dfetch("calendar.json?t=" + Date.now(), { cache: "no-store" })).json();
           CALENDAR = j.events || []; CAL_TIME = j.updated * 1000;
         } catch (e) {}
       }
@@ -517,8 +580,8 @@
       const esc = t => String(t == null ? "" : t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
       const pct = v => v == null ? "n/a" : (v > 0 ? "+" : "") + v + "%";
       async function loadSnap(pair) {
-        try { SNAP = await (await fetch(DATA_BASE + "snapshot/" + pair.raw + ".json?t=" + Math.floor(Date.now() / 6e5))).json(); } catch (e) { SNAP = null; }
-        if (!CORR) { try { CORR = await (await fetch(DATA_BASE + "correlation.json?t=" + Math.floor(Date.now() / 3.6e6))).json(); } catch (e) {} }
+        try { SNAP = await (await dfetch("snapshot/" + pair.raw + ".json?t=" + Math.floor(Date.now() / 6e5))).json(); } catch (e) { SNAP = null; }
+        if (!CORR) { try { CORR = await (await dfetch("correlation.json?t=" + Math.floor(Date.now() / 3.6e6))).json(); } catch (e) {} }
         renderSnap(pair); renderSize(pair); renderAlerts(pair); renderJournal(pair);
       }
       function oddsTxt(o) {
@@ -654,7 +717,7 @@
       async function checkAlerts() {
         const as = aLoad().filter(a => !a.hit); if (!as.length) return;
         try {
-          const live = await (await fetch(DATA_BASE + "live.json?t=" + Math.floor(Date.now() / 6e4))).json();
+          const live = await (await dfetch("live.json?t=" + Math.floor(Date.now() / 6e4))).json();
           let changed = false;
           aLoad().forEach((a, i, all) => {
             const p = (live.pairs[a.pair] || {}).price; if (a.hit || p == null) return;
@@ -706,7 +769,7 @@
       }
       async function loadIntraday(pair) {
         if (intraCache[pair.symbol]) return intraCache[pair.symbol];
-        const r = await fetch(DATA_BASE + "intraday/" + pair.raw + ".json?t=" + FRESH_TIME, { cache: "no-store" });
+        const r = await dfetch("intraday/" + pair.raw + ".json?t=" + FRESH_TIME, { cache: "no-store" });
         if (!r.ok) throw new Error("intraday " + r.status);
         const j = await r.json();
         const c = j.t.map((t, i) => ({ ts: t * 1000, date: new Date(t * 1000).toISOString(), open: j.o[i], high: j.h[i], low: j.l[i], close: j.c[i] }));
@@ -1408,6 +1471,175 @@
         if (FRESH_TIME !== before) { runCalibrationAndMonteCarlo(); generateAndDrawPriceAction(); renderDirectory(); }
       }, 5 * 60 * 1000);
     });
+  </script>
+  <script>
+    // ---------- Trades as games: Trade Edge (open) and Trade History (graded) ----------
+    (function () {
+      const METHODS = [["bos_retest", "BoS Retest"], ["trend_pullback", "Trend Pullback"], ["mean_reversion", "RSI Fade"]];
+      const CONTEXT = [["trend_4h", "4h Trend"], ["rate_gap", "Rate Gap"], ["positioning", "Positioning"], ["news_tone", "News Tone"], ["event_risk", "Event Risk"]];
+      const MNAME = Object.fromEntries(METHODS);
+      const esc = t => String(t == null ? "" : t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+      const get = path => window.FX_BASE.then(b => fetch(b + path + "?t=" + Math.floor(Date.now() / 6e5))).then(r => { if (!r.ok) throw new Error(path + " " + r.status); return r.json(); });
+      let T = null, LIVE = {}, HIST = null, page = 1;
+      const sortState = { edge: { k: "composite", d: -1 }, hist: { k: "opened_chicago", d: -1 } };
+      const PER = 100;
+
+      ["edgeMethod", "histMethod"].forEach(id => {
+        const s = document.getElementById(id);
+        METHODS.forEach(([k, n]) => { const o = document.createElement("option"); o.value = k; o.textContent = n; s.appendChild(o); });
+      });
+
+      const pill = v => v == null ? '<span class="tg-small">–</span>' : '<span class="pill ' + (v >= 70 ? "s-hi" : v >= 50 ? "s-mid" : "s-lo") + '">' + v + '</span>';
+      const rec = r => r ? r.w + "-" + r.l + (r.win_rate != null ? " (" + r.win_rate + "%)" : "") : "0-0";
+      const nf = n => Number(n || 0).toLocaleString();
+      function cols(isHist) {
+        return [["pair", "Trade"], ["opened_chicago", "Opened (CT)"], ["by", "Triggered By"]]
+          .concat(METHODS, CONTEXT, [["composite", "Composite Edge"], ["result", "Result"], ["src", "Source"]]);
+      }
+      function val(r, k) {
+        if (k === "by") return (r.by || []).join(",");
+        if (["pair", "opened_chicago", "composite", "result", "src"].includes(k)) return r[k];
+        return (r.scores || {})[k];
+      }
+      function head(id, which) {
+        const st = sortState[which];
+        document.getElementById(id).innerHTML = "<tr>" + cols().map(([k, n]) =>
+          '<th data-k="' + k + '" data-w="' + which + '">' + n + (st.k === k ? (st.d > 0 ? " ▲" : " ▼") : "") + "</th>").join("") + "</tr>";
+      }
+      function sorted(rows, which) {
+        const { k, d } = sortState[which];
+        return rows.slice().sort((a, b) => {
+          let x = val(a, k), y = val(b, k);
+          if (x == null && y == null) return 0; if (x == null) return 1; if (y == null) return -1;
+          return (x > y ? 1 : x < y ? -1 : 0) * d;
+        });
+      }
+      function nowPrice(r) {
+        const p = LIVE[r.pair]; if (!p || r.result !== "Open") return "";
+        const buy = r.side === "Buy", pip = r.pair.endsWith("JPY") ? 0.01 : 0.0001;
+        const pl = ((p.price - r.entry) * (buy ? 1 : -1) / pip).toFixed(1);
+        return '<div class="tg-small">now ' + p.price + " (" + (pl > 0 ? "+" : "") + pl + " pips)</div>";
+      }
+      function row(r) {
+        const trade = "<b>" + esc(r.pair) + "</b> " + '<span style="color:' + (r.side === "Buy" ? "#22c55e" : "#f43f5e") + '">' + r.side + "</span>" +
+          '<div class="tg-small">@' + r.entry + " · SL " + (r.stop ?? "–") + " · TP " + (r.target ?? "–") + "</div>" + nowPrice(r);
+        const opened = esc(r.opened_chicago) + (r.opened_note ? '<div class="tg-small" title="' + esc(r.opened_note) + '">seen open (?)</div>' : "");
+        const by = (r.by || []).length ? r.by.map(m => MNAME[m] || m).join(", ") : '<span class="tg-small">' + (r.src === "Real" ? "none of the methods" : "–") + "</span>";
+        const res = '<span class="pill r-' + r.result + '">' + r.result + "</span>" + (r.closed_chicago ? '<div class="tg-small">' + esc(r.closed_chicago) + "</div>" : "") +
+          (r.graded_by ? '<div class="tg-small" title="' + esc(r.graded_by) + '">graded: ' + (r.graded_by.startsWith("Hark") ? "FOREX.com" : "prices") + "</div>" : "");
+        const ctxNote = r.context_as_of ? ' title="Rate gap, positioning and news as of ' + esc(r.context_as_of) + ' CT"' : "";
+        return "<tr><td>" + trade + "</td><td>" + opened + "</td><td>" + by + "</td>" +
+          METHODS.map(([k]) => '<td class="num">' + pill((r.scores || {})[k]) + "</td>").join("") +
+          CONTEXT.map(([k]) => '<td class="num"' + ctxNote + ">" + pill((r.scores || {})[k]) + "</td>").join("") +
+          '<td class="num">' + pill(r.composite) + "</td><td>" + res + '</td><td><span class="pill src-' + r.src + '">' + r.src + "</span></td></tr>";
+      }
+      function filt(rows, p) {
+        const src = document.getElementById(p + "Src").value, m = document.getElementById(p + "Method").value;
+        const q = document.getElementById(p + "Search").value.trim().toUpperCase().replace(/\s/g, "");
+        const res = p === "hist" ? document.getElementById("histRes").value : "All";
+        return rows.filter(r => (src === "All" || r.src === src) && (m === "All" || (r.by || []).includes(m)) &&
+          (!q || r.pair.replace("/", "").includes(q.replace("/", ""))) && (res === "All" || r.result === res));
+      }
+      function simLine(S) {
+        return "<span class='big'>Simulated " + rec(S) + "</span> " + nf(S.trades) + " trades, " + esc((S.from || "").slice(0, 10)) + " to " + esc((S.to || "").slice(0, 10)) +
+          (S.open ? ", " + S.open + " open" : "") + (S.net_r != null ? " · net " + (S.net_r > 0 ? "+" : "") + S.net_r + "R" : "");
+      }
+      function realLine(R) {
+        return "<span class='big'>Real " + rec(R) + "</span> " + R.trades + " trades" + (R.open ? ", " + R.open + " open" : "") + (R.w + R.l ? " · net " + (R.net_r > 0 ? "+" : "") + R.net_r + "R" : "");
+      }
+      function renderEdge() {
+        if (!T) return;
+        const rows = (T.real || []).filter(r => r.result === "Open").concat(T.simulated_open || []);
+        const S = T.summary.simulated, R = T.summary.real;
+        document.getElementById("edgeRec").innerHTML = realLine(R) + '<br>' + simLine(S) +
+          '<div class="sub">Open now: ' + rows.filter(r => r.src === "Real").length + " real, " + rows.filter(r => r.src === "Simulated").length +
+          " simulated. Updated " + esc(T.generated_chicago) + " CT. Real and Simulated records are kept apart.</div>";
+        head("edgeHead", "edge");
+        const f = sorted(filt(rows, "edge"), "edge");
+        document.getElementById("edgeBody").innerHTML = f.map(row).join("") || '<tr><td colspan="16" class="tg-small" style="padding:1.5rem;text-align:center;">No open trades match.</td></tr>';
+      }
+      function histRows() {
+        const real = (T.real || []).filter(r => r.result !== "Open");
+        return real.concat(HIST || T.simulated_recent || []);
+      }
+      function renderHist() {
+        if (!T) return;
+        const S = T.summary.simulated, R = T.summary.real;
+        const bm = METHODS.map(([k, n]) => n + " " + rec(S.by_method[k])).join(" · ");
+        const bc = Object.entries(S.by_composite || {}).map(([b, r]) => b + ": " + rec(r)).join(" · ");
+        document.getElementById("histRec").innerHTML = realLine(R) + "<br>" + simLine(S) +
+          '<div class="sub">Simulated by method: ' + bm + '</div><div class="sub">Simulated by Composite Edge: ' + bc + "</div>" +
+          '<div class="sub">' + (HIST ? "Showing every graded simulated trade." : "Showing the latest " + nf((T.simulated_recent || []).length) + " of " + nf(T.simulated_graded_total) + " graded simulated trades.") + "</div>";
+        head("histHead", "hist");
+        const f = sorted(filt(histRows(), "hist"), "hist");
+        const pages = Math.max(1, Math.ceil(f.length / PER)); page = Math.min(page, pages);
+        document.getElementById("histBody").innerHTML = f.slice((page - 1) * PER, page * PER).map(row).join("") ||
+          '<tr><td colspan="16" class="tg-small" style="padding:1.5rem;text-align:center;">No graded trades match.</td></tr>';
+        let pb = "";
+        if (pages > 1) {
+          const b = n => '<button class="mini-btn' + (n === page ? '" style="border-color:#38bdf8;color:#38bdf8' : "") + '" data-pg="' + n + '">' + n + "</button>";
+          const set = [...new Set([1, page - 2, page - 1, page, page + 1, page + 2, pages].filter(n => n >= 1 && n <= pages))].sort((a, b) => a - b);
+          pb = (page > 1 ? '<button class="mini-btn" data-pg="' + (page - 1) + '">‹</button>' : "") + set.map(b).join("") +
+            (page < pages ? '<button class="mini-btn" data-pg="' + (page + 1) + '">›</button>' : "") + ' <span class="tg-small">' + nf(f.length) + " trades</span>";
+        }
+        document.getElementById("histPages").innerHTML = pb;
+      }
+      document.getElementById("histPages").addEventListener("click", e => { const b = e.target.closest("[data-pg]"); if (b) { page = +b.dataset.pg; renderHist(); } });
+      document.addEventListener("click", e => {
+        const th = e.target.closest("th[data-w]"); if (!th) return;
+        const st = sortState[th.dataset.w];
+        if (st.k === th.dataset.k) st.d = -st.d; else { st.k = th.dataset.k; st.d = ["pair", "src", "by"].includes(st.k) ? 1 : -1; }
+        th.dataset.w === "edge" ? renderEdge() : renderHist();
+      });
+      ["edgeSrc", "edgeMethod", "edgeSearch"].forEach(id => document.getElementById(id).addEventListener("input", renderEdge));
+      ["histSrc", "histMethod", "histRes", "histSearch"].forEach(id => document.getElementById(id).addEventListener("input", () => { page = 1; renderHist(); }));
+      document.getElementById("histAll").addEventListener("click", async e => {
+        const btn = e.target; btn.disabled = true; btn.textContent = "Loading...";
+        try {
+          const h = await get("trades_history.json");
+          const ix = Object.fromEntries(h.cols.map((c, i) => [c, i]));
+          const sk = METHODS.concat(CONTEXT).map(x => x[0]);
+          HIST = h.rows.map(a => {
+            const sc = {}; sk.forEach(k => { if (a[ix[k]] != null) sc[k] = a[ix[k]]; });
+            return { src: "Simulated", pair: a[ix.pair], side: a[ix.side], entry: a[ix.entry], stop: a[ix.stop], target: a[ix.target], opened_chicago: a[ix.opened_chicago],
+              by: a[ix.by] ? a[ix.by].split(",") : [], scores: sc, composite: a[ix.composite], result: a[ix.result], closed_chicago: a[ix.closed_chicago] };
+          });
+          btn.textContent = "Full history loaded"; page = 1; renderHist();
+        } catch (err) { btn.disabled = false; btn.textContent = "Load full simulated history (retry)"; }
+      });
+
+      const LEG = [
+        ["Trade", "Pair, side, entry, stop (SL) and target (TP). Simulated entries already include the FOREX.com typical spread. Open trades also show the latest price and pips from entry."],
+        ["Opened (CT)", "Chicago time the setup appeared. Simulated: the close of the hour that triggered it. Real: when Hark saw the position open on FOREX.com (it may have been opened earlier)."],
+        ["Triggered By", "The methods that flagged this setup in that hour. Several can agree on one trade. Each method holds at most one open trade per pair."],
+        ["BoS Retest", "Price broke past a recent swing high or low, then came back to test that level and held. Higher means a cleaner break and a quicker retest."],
+        ["Trend Pullback", "In an established hourly trend, price dipped back to its short-term average and closed back in the trend direction. Higher means a stronger trend."],
+        ["RSI Fade", "Momentum reached an extreme and the trade bets on a snap back. Higher means more stretched."],
+        ["4h Trend", "Whether the 4-hour trend points the same way as the trade. Above 50 agrees, below 50 fights it."],
+        ["Rate Gap", "Whether the interest-rate gap between the two currencies favors this side. Live only: filled for open trades as of when Hark first saw them; a dash in history because past values are not stored."],
+        ["Positioning", "Futures speculators (CFTC COT) plus the retail crowd read the other way (FXSSI). Above 50 supports the trade. Live only, like Rate Gap."],
+        ["News Tone", "Recent headline tone for the two currencies. Above 50 leans the trade's way. Live only."],
+        ["Event Risk", "Higher is calmer. Drops when a big scheduled release for either currency is close to the entry."],
+        ["Composite Edge", "Blends the method scores with the context scores, with a bump when several methods agree. A ranking, not a probability; the history tab shows how each band has actually done."],
+        ["Result", "W: target reached before stop. L: stop reached first, or both inside the same candle. Open: neither yet. Real trades are graded from prices and should be confirmed on FOREX.com."],
+        ["Source", "Real: Alex's FOREX.com trades, entered by Hark (no sizes or balances). Simulated: a replay of stored hourly candles that only uses data available at each hour. Their records are never merged."]
+      ];
+      const legend = '<h3>How to read this</h3><div class="grid2">' + LEG.map(([k, v]) => "<div><b>" + k + ".</b> " + v + "</div>").join("") +
+        '</div><p style="margin-top:0.6rem;">Simulated results use Yahoo mid prices and FOREX.com typical spreads; slippage and overnight rollover are not included. A study tool, not financial advice.</p>';
+      document.getElementById("edgeLegend").innerHTML = legend;
+      document.getElementById("histLegend").innerHTML = legend;
+
+      async function load() {
+        try { T = await get("trades.json"); } catch (e) {
+          ["edgeRec", "histRec"].forEach(id => document.getElementById(id).textContent = "Trades file not published yet (it is built by the data workflow).");
+          return;
+        }
+        try { LIVE = (await get("live.json")).pairs || {}; } catch (e) {}
+        renderEdge(); renderHist();
+      }
+      load();
+      setInterval(load, 10 * 60 * 1000);
+    })();
   </script>
 </body>
 </html>
