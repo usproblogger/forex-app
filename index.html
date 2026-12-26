@@ -1,0 +1,1645 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Forex Pairs & Quant Strategy Lab</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --card-hover: #263349;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --major: #22c55e;
+      --minor: #eab308;
+      --exotic: #f43f5e;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding: 1.25rem;
+    }
+    .container { max-width: 1200px; margin: 0 auto; }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
+      margin-bottom: 1.25rem;
+      padding-bottom: 1rem;
+      border-bottom: 1px solid var(--border);
+    }
+    h1 { font-size: 1.45rem; font-weight: 700; }
+    .subtitle { color: var(--muted); font-size: 0.88rem; }
+    .tabs { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+    .tab-btn, .btn {
+      padding: 0.55rem 1rem;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      cursor: pointer;
+      font-size: 0.85rem;
+      font-weight: 600;
+    }
+    .tab-btn.active, .btn-primary {
+      background: var(--accent);
+      color: #0f172a;
+      border-color: var(--accent);
+    }
+    .btn:hover { border-color: var(--accent); }
+    .view { display: none; }
+    .view.active { display: block; }
+
+    /* Quant Lab Layout */
+    .lab-grid {
+      display: grid;
+      grid-template-columns: 310px 1fr;
+      gap: 1rem;
+    }
+    @media (max-width: 860px) { .lab-grid { grid-template-columns: 1fr; } }
+    .panel {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1rem;
+    }
+    .panel h2 { font-size: 1rem; margin-bottom: 0.75rem; color: var(--accent); }
+    .field { margin-bottom: 0.75rem; }
+    .field label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-bottom: 0.25rem;
+    }
+    .field label span { color: var(--text); font-weight: 600; }
+    select, input[type="number"], input[type="range"] {
+      width: 100%;
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 0.45rem 0.6rem;
+      font-size: 0.85rem;
+    }
+    input[type="range"] { padding: 0; }
+    .metrics-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 0.65rem;
+      margin-bottom: 1rem;
+    }
+    .metric-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.65rem;
+    }
+    .metric-box .k { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; }
+    .metric-box .v { font-size: 1.05rem; font-weight: 700; margin-top: 2px; }
+    canvas {
+      width: 100%;
+      height: auto;
+      background: #0b1120;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      display: block;
+    }
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.9rem;
+      font-size: 0.75rem;
+      color: var(--muted);
+      margin: 0.45rem 0 1rem;
+    }
+    .news-lock { background: rgba(244,63,94,0.15); border: 1px solid #f43f5e; color: #fecdd3; border-radius: 8px; padding: 0.6rem 0.8rem; margin: 0.45rem 0; font-weight: 600; font-size: 0.85rem; }
+    .imp-High { color: #f43f5e; font-weight: 700; } .imp-Medium { color: #eab308; } .imp-Low { color: var(--muted); }
+    .bt-box { background: #0b1120; border: 1px solid var(--border); border-radius: 8px; padding: 0.8rem; margin: 0.45rem 0 1rem; font-size: 0.85rem; }
+    .bt-note { color: var(--muted); font-size: 0.78rem; margin: 0 0 0.6rem; }
+    .bt-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 0.5rem; margin: 0.7rem 0; }
+    .bt-grid div { background: #111827; border: 1px solid var(--border); border-radius: 6px; padding: 0.45rem; }
+    .bt-grid .k { font-size: 0.68rem; color: var(--muted); text-transform: uppercase; }
+    .bt-grid .v { font-weight: 700; margin-top: 2px; }
+    .bt-table { width: 100%; border-collapse: collapse; font-size: 0.75rem; margin-top: 0.5rem; }
+    .bt-table th, .bt-table td { padding: 0.3rem 0.35rem; border-bottom: 1px solid rgba(51,65,85,0.6); text-align: left; }
+    .bt-table th { color: var(--muted); font-weight: 600; }
+    .win { color: #22c55e; } .loss { color: #f43f5e; }
+    .dot { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; }
+
+    /* Directory Layout */
+    .controls { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-bottom: 1rem; }
+    input[type="search"] {
+      flex: 1 1 260px;
+      padding: 0.6rem 0.9rem;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      font-size: 0.9rem;
+    }
+    .filters { display: flex; flex-wrap: wrap; gap: 0.45rem; }
+    .filter-btn {
+      padding: 0.55rem 0.9rem;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--muted);
+      cursor: pointer;
+      font-size: 0.82rem;
+      font-weight: 600;
+    }
+    .filter-btn.active { background: var(--accent); color: #0f172a; border-color: var(--accent); }
+    .stats { font-size: 0.82rem; color: var(--muted); margin-bottom: 0.85rem; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(245px, 1fr));
+      gap: 0.85rem;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 0.9rem;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 0.6rem;
+    }
+    .card-top { display: flex; justify-content: space-between; align-items: center; }
+    .symbol { font-size: 1.1rem; font-weight: 700; }
+    .badge {
+      font-size: 0.68rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      padding: 0.18rem 0.48rem;
+      border-radius: 999px;
+    }
+    .badge.Major { background: rgba(34, 197, 94, 0.15); color: var(--major); }
+    .badge.Minor { background: rgba(234, 179, 8, 0.15); color: var(--minor); }
+    .badge.Exotic { background: rgba(244, 63, 94, 0.15); color: var(--exotic); }
+    .name { font-size: 0.82rem; color: var(--muted); }
+    .meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.75rem;
+      color: var(--muted);
+      padding-top: 0.45rem;
+      border-top: 1px solid rgba(51, 65, 85, 0.6);
+    }
+    .card-actions { display: flex; gap: 0.35rem; }
+    .mini-btn {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 5px;
+      padding: 0.22rem 0.48rem;
+      font-size: 0.72rem;
+      cursor: pointer;
+    }
+    .mini-btn:hover { border-color: var(--accent); color: var(--accent); }
+    /* Trades as games (Trade Edge / Trade History) */
+    .tg-bar { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; margin-bottom: 0.8rem; }
+    .tg-bar select, .tg-bar input[type="search"] { width: auto; flex: 0 1 auto; padding: 0.45rem 0.7rem; border-radius: 8px; border: 1px solid var(--border); background: var(--card); color: var(--text); font-size: 0.85rem; }
+    .tg-rec { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 0.7rem 0.9rem; margin-bottom: 0.8rem; font-size: 0.85rem; }
+    .tg-rec .big { font-weight: 700; font-size: 1rem; margin-right: 0.4rem; }
+    .tg-rec .sub { color: var(--muted); font-size: 0.78rem; margin-top: 0.25rem; }
+    .tg-wrap { overflow-x: auto; background: var(--card); border: 1px solid var(--border); border-radius: 10px; }
+    .tg-table { width: 100%; border-collapse: collapse; font-size: 0.8rem; }
+    .tg-table th, .tg-table td { padding: 0.5rem 0.55rem; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
+    .tg-table th { background: #182130; color: var(--muted); font-weight: 600; cursor: pointer; user-select: none; white-space: nowrap; }
+    .tg-table th:hover { color: var(--text); }
+    .tg-table tr:hover td { background: #192233; }
+    .tg-table td.num { text-align: center; }
+    .tg-small { color: var(--muted); font-size: 0.72rem; white-space: nowrap; }
+    .pill { display: inline-block; padding: 2px 8px; border-radius: 999px; font-weight: 700; font-size: 0.75rem; white-space: nowrap; }
+    .s-hi { background: rgba(34,197,94,0.18); color: #22c55e; } .s-mid { background: rgba(234,179,8,0.18); color: #eab308; } .s-lo { background: rgba(148,163,184,0.15); color: var(--muted); }
+    .r-W { background: rgba(34,197,94,0.2); color: #22c55e; } .r-L { background: rgba(244,63,94,0.2); color: #f43f5e; } .r-Open { background: rgba(56,189,248,0.18); color: #38bdf8; }
+    .src-Real { background: #38bdf8; color: #0f172a; } .src-Simulated { background: rgba(148,163,184,0.18); color: #cbd5e1; }
+    .tg-pages { margin: 0.7rem 0; text-align: center; }
+    .tg-pages button { margin: 2px; }
+    .tg-legend { margin-top: 1rem; background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 0.8rem 1rem; font-size: 0.8rem; color: var(--muted); }
+    .tg-legend h3 { font-size: 0.9rem; color: var(--text); margin-bottom: 0.5rem; }
+    .tg-legend .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 0.4rem 1.1rem; }
+    .tg-legend b { color: var(--text); }
+  </style>
+  <script>
+    window.FX_RAW = "https://raw.githubusercontent.com/usproblogger/forex-app/data/";
+    window.FX_BASE = fetch("live.json?probe=" + Date.now(), { cache: "no-store" })
+      .then(r => (r.ok && /json/.test(r.headers.get("content-type") || "")) ? "" : window.FX_RAW)
+      .catch(() => window.FX_RAW);
+  </script>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>Global Forex Pairs & Quant Lab</h1>
+        <p class="subtitle">Live FX rates (15-min), real charts, S&amp;D + BoS detector &amp; Monte Carlo simulator</p>
+      </div>
+      <div class="tabs">
+        <button class="tab-btn active" type="button" data-tab="labView">5-Method Quant Lab</button>
+        <button class="tab-btn" type="button" data-tab="dirView">All Pairs Directory (89)</button>
+        <button class="tab-btn" type="button" data-tab="edgeView">Trade Edge</button>
+        <button class="tab-btn" type="button" data-tab="histView">Trade History</button>
+      </div>
+    </header>
+
+    <!-- VIEW 1: ALL 5 METHODS -->
+    <section id="labView" class="view active">
+      <div class="lab-grid">
+        <aside class="panel">
+          <h2>1. Parameter Calibration</h2>
+          <div class="field">
+            <label>Currency Pair</label>
+            <select id="pairSelect"></select>
+          </div>
+          <div class="field">
+            <label>Chart Data</label>
+            <select id="modeSelect">
+              <option value="real" selected>Real prices (ECB daily)</option>
+              <option value="sim">Simulated (random practice path)</option>
+            </select>
+          </div>
+          <div class="field" id="tfField">
+            <label>Timeframe</label>
+            <select id="tfSelect">
+              <option value="m15">15-minute candles (last 5 days)</option>
+              <option value="h1">1-hour candles (last 5 days)</option>
+              <option value="daily" selected>Daily candles (last 6 months)</option>
+              <option value="weekly">Weekly candles (last 2 years)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Account Balance ($) <span id="balVal">$10,000</span></label>
+            <input type="number" id="balanceInput" value="10000" min="100" step="100" />
+          </div>
+          <div class="field">
+            <label>Risk per Trade (%) <span id="riskVal">1.0%</span></label>
+            <input type="range" id="riskInput" min="0.25" max="5" step="0.25" value="1" />
+          </div>
+          <div class="field">
+            <label>Stop-Loss (Pips) <span id="slVal">25 pips</span></label>
+            <input type="range" id="slInput" min="5" max="150" step="5" value="25" />
+          </div>
+          <div class="field">
+            <label>Take-Profit (Pips) <span id="tpVal">50 pips (2.0R)</span></label>
+            <input type="range" id="tpInput" min="10" max="300" step="5" value="50" />
+          </div>
+          <div class="field">
+            <label>Est. Strategy Win Rate <span id="wrVal">48%</span></label>
+            <input type="range" id="wrInput" min="20" max="80" step="1" value="48" />
+          </div>
+          <div class="field" id="volField">
+            <label>Simulated Volatility <span id="volVal">Medium (12%)</span></label>
+            <input type="range" id="volInput" min="4" max="30" step="1" value="12" />
+          </div>
+          <div style="display:flex; gap:0.5rem; margin-top:0.85rem;">
+            <button class="btn btn-primary" id="regenChartBtn" type="button" style="flex:1;">Reload Chart</button>
+            <button class="btn" id="rerunMcBtn" type="button" style="flex:1;">Run 250 Paths</button>
+          </div>
+        </aside>
+
+        <div class="panel">
+          <div class="metrics-row" id="calibratedMetrics"></div>
+          <div id="newsLock" class="news-lock" style="display:none;"></div>
+          <div class="bt-box" id="infoBox">
+            <div class="bt-grid" id="costGrid"></div>
+            <div id="cotLine" class="bt-note" style="margin:0.4rem 0;"></div>
+            <div id="eventsList"></div>
+            <p class="bt-note" id="snapLink"></p>
+          </div>
+
+          <h2 id="chartTitle">2. Price Chart + Supply/Demand + BoS &amp; Retest</h2>
+          <canvas id="priceCanvas" width="820" height="290"></canvas>
+          <div class="legend" id="chartSource" style="margin-top:0.35rem;"></div>
+          <div class="legend">
+            <span><i class="dot" style="background:rgba(244,63,94,0.35);border:1px solid #f43f5e;"></i>Supply Zone</span>
+            <span><i class="dot" style="background:rgba(34,197,94,0.35);border:1px solid #22c55e;"></i>Demand Zone</span>
+            <span><i class="dot" style="background:#38bdf8;"></i>Break of Structure (BoS)</span>
+            <span><i class="dot" style="background:#eab308;"></i>Retest Signal</span>
+          </div>
+
+          <h2>3. Backtest on Real History (BoS + Retest entries)</h2>
+          <div class="bt-box" id="btBox">
+            <p class="bt-note">Tests the chart's retest signals on the last 2 years of real daily prices for the selected pair, using your stop-loss and take-profit. Works for any balance and risk you enter.</p>
+            <button class="btn btn-primary" id="btRunBtn" type="button">Run Backtest</button>
+            <div id="btResult"></div>
+          </div>
+
+          <h2>4. Monte Carlo Simulation (250 Randomized Paths × 100 Trades)</h2>
+          <canvas id="mcCanvas" width="820" height="270"></canvas>
+          <div class="legend" id="mcSummary"></div>
+
+          <h2>5. Rates, Sentiment &amp; Risk</h2>
+          <div class="bt-box" id="macroBox"><p class="bt-note">Loading snapshot…</p></div>
+
+          <h2>6. Longer Tests: Walk-Forward &amp; Sessions</h2>
+          <div class="bt-box" id="testsBox"><p class="bt-note">Loading…</p></div>
+
+          <h2>7. Position Size</h2>
+          <div class="bt-box">
+            <div class="bt-grid">
+              <div><div class="k">Account</div><div class="v"><input type="number" id="psBal" step="10" style="width:7rem"></div></div>
+              <div><div class="k">Risk %</div><div class="v"><input type="number" id="psRisk" value="1" step="0.25" style="width:5rem"></div></div>
+              <div><div class="k">Stop (pips)</div><div class="v"><input type="number" id="psStop" value="25" step="1" style="width:5rem"></div></div>
+            </div>
+            <p class="bt-note" id="psOut"></p>
+          </div>
+
+          <h2>8. Trade Journal</h2>
+          <div class="bt-box">
+            <div class="bt-grid">
+              <div><div class="k">Side</div><div class="v"><select id="jSide"><option>Buy</option><option>Sell</option></select></div></div>
+              <div><div class="k">Entry</div><div class="v"><input type="number" id="jEntry" step="any" style="width:6rem"></div></div>
+              <div><div class="k">Stop</div><div class="v"><input type="number" id="jStop" step="any" style="width:6rem"></div></div>
+              <div><div class="k">Exit</div><div class="v"><input type="number" id="jExit" step="any" style="width:6rem"></div></div>
+            </div>
+            <input type="text" id="jReason" placeholder="Reason for the trade" style="width:100%;margin:0.4rem 0;">
+            <div style="display:flex;gap:0.5rem;"><button class="btn btn-primary" id="jAdd" type="button">Add trade</button><button class="btn" id="jCsv" type="button">Export CSV</button></div>
+            <div id="jList"></div>
+          </div>
+
+          <h2>9. Price Alerts &amp; Correlation</h2>
+          <div class="bt-box">
+            <div style="display:flex;gap:0.5rem;align-items:center;flex-wrap:wrap;">
+              <select id="aDir"><option value="above">Above</option><option value="below">Below</option></select>
+              <input type="number" id="aLevel" step="any" style="width:7rem">
+              <button class="btn" id="aAdd" type="button">Add alert</button>
+            </div>
+            <p class="bt-note">Alerts here ring while this page is open (checked every minute). For alerts when the page is closed, ask Hark to add the level to the repo's alert list; a GitHub issue notifies you.</p>
+            <div id="aList"></div>
+            <div id="corrBox" style="margin-top:0.6rem;"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 2: FULL DIRECTORY -->
+    <section id="dirView" class="view">
+      <div class="controls">
+        <input type="search" id="searchInput" placeholder="Search symbol, currency, or nickname (e.g. EUR/USD, Yen, Cable)..." />
+        <div class="filters" id="filterGroup">
+          <button class="filter-btn active" type="button" data-category="All">All</button>
+          <button class="filter-btn" type="button" data-category="Major">Majors (7)</button>
+          <button class="filter-btn" type="button" data-category="Minor">Minors (21)</button>
+          <button class="filter-btn" type="button" data-category="Exotic">Exotics (61)</button>
+          <button class="btn" id="exportCsvBtn" type="button">Export CSV</button>
+        </div>
+      </div>
+      <div class="stats" id="statsBar"></div>
+      <main class="grid" id="pairsGrid"></main>
+    </section>
+
+    <!-- VIEW 3: TRADE EDGE (open setups, each trade is a game) -->
+    <section id="edgeView" class="view">
+      <div class="tg-rec" id="edgeRec">Loading trades...</div>
+      <div class="tg-bar">
+        <select id="edgeSrc"><option value="All">Real + Simulated</option><option value="Real">Real only</option><option value="Simulated">Simulated only</option></select>
+        <select id="edgeMethod"><option value="All">Any method</option></select>
+        <input type="search" id="edgeSearch" placeholder="Pair, e.g. EUR/USD" />
+      </div>
+      <div class="tg-wrap"><table class="tg-table"><thead id="edgeHead"></thead><tbody id="edgeBody"><tr><td>Loading...</td></tr></tbody></table></div>
+      <div class="tg-legend" id="edgeLegend"></div>
+    </section>
+
+    <!-- VIEW 4: TRADE HISTORY (graded trades) -->
+    <section id="histView" class="view">
+      <div class="tg-rec" id="histRec">Loading trades...</div>
+      <div class="tg-bar">
+        <select id="histSrc"><option value="All">Real + Simulated</option><option value="Real">Real only</option><option value="Simulated">Simulated only</option></select>
+        <select id="histMethod"><option value="All">Any method</option></select>
+        <select id="histRes"><option value="All">W and L</option><option value="W">Wins</option><option value="L">Losses</option></select>
+        <input type="search" id="histSearch" placeholder="Pair, e.g. EUR/USD" />
+        <button class="btn" id="histAll" type="button">Load full simulated history</button>
+      </div>
+      <div class="tg-wrap"><table class="tg-table"><thead id="histHead"></thead><tbody id="histBody"><tr><td>Loading...</td></tr></tbody></table></div>
+      <div class="tg-pages" id="histPages"></div>
+      <div class="tg-legend" id="histLegend"></div>
+    </section>
+  </div>
+
+  <script>
+    document.addEventListener("DOMContentLoaded", function () {
+      const CURRENCY_NAMES = {
+        USD: "US Dollar", EUR: "Euro", JPY: "Japanese Yen", GBP: "British Pound",
+        AUD: "Australian Dollar", CAD: "Canadian Dollar", CHF: "Swiss Franc",
+        NZD: "New Zealand Dollar", SEK: "Swedish Krona", NOK: "Norwegian Krone",
+        DKK: "Danish Krone", SGD: "Singapore Dollar", HKD: "Hong Kong Dollar",
+        MXN: "Mexican Peso", ZAR: "South African Rand", TRY: "Turkish Lira",
+        PLN: "Polish Zloty", HUF: "Hungarian Forint", CZK: "Czech Koruna",
+        CNH: "Offshore Chinese Yuan", INR: "Indian Rupee", KRW: "South Korean Won",
+        THB: "Thai Baht", ILS: "Israeli New Shekel", BRL: "Brazilian Real",
+        CLP: "Chilean Peso", COP: "Colombian Peso", TWD: "Taiwan Dollar",
+        SAR: "Saudi Riyal", AED: "UAE Dirham"
+      };
+
+      const NICKNAMES = {
+        "EUR/USD": "Fiber", "USD/JPY": "Gopher", "GBP/USD": "Cable",
+        "USD/CHF": "Swissie", "AUD/USD": "Aussie", "USD/CAD": "Loonie",
+        "NZD/USD": "Kiwi", "EUR/GBP": "Chunnel", "EUR/JPY": "Yuppy",
+        "GBP/JPY": "Geppy / Dragon"
+      };
+
+      const BASE_PRICES = {
+        "EUR/USD": 1.0850, "USD/JPY": 152.40, "GBP/USD": 1.2680, "USD/CHF": 0.8820,
+        "AUD/USD": 0.6540, "USD/CAD": 1.3910, "NZD/USD": 0.5980, "EUR/GBP": 0.8555,
+        "EUR/JPY": 165.35, "GBP/JPY": 193.20, "AUD/JPY": 99.65, "USD/MXN": 20.15,
+        "USD/ZAR": 18.10, "USD/TRY": 34.50, "USD/CNH": 7.2450
+      };
+
+      const RAW_PAIRS = {
+        Major: ["EUR/USD", "USD/JPY", "GBP/USD", "USD/CHF", "AUD/USD", "USD/CAD", "NZD/USD"],
+        Minor: [
+          "EUR/GBP", "EUR/JPY", "EUR/CHF", "EUR/AUD", "EUR/CAD", "EUR/NZD",
+          "GBP/JPY", "GBP/CHF", "GBP/AUD", "GBP/CAD", "GBP/NZD",
+          "AUD/JPY", "AUD/CHF", "AUD/CAD", "AUD/NZD",
+          "CAD/JPY", "CAD/CHF", "CHF/JPY",
+          "NZD/JPY", "NZD/CHF", "NZD/CAD"
+        ],
+        Exotic: [
+          "USD/SEK", "USD/NOK", "USD/DKK", "USD/SGD", "USD/HKD", "USD/MXN",
+          "USD/ZAR", "USD/TRY", "USD/PLN", "USD/HUF", "USD/CZK", "USD/CNH",
+          "USD/INR", "USD/KRW", "USD/THB", "USD/ILS", "USD/BRL", "USD/CLP",
+          "USD/COP", "USD/TWD", "USD/SAR", "USD/AED",
+          "EUR/SEK", "EUR/NOK", "EUR/DKK", "EUR/SGD", "EUR/HKD", "EUR/MXN",
+          "EUR/ZAR", "EUR/TRY", "EUR/PLN", "EUR/HUF", "EUR/CZK", "EUR/CNH", "EUR/ILS",
+          "GBP/SEK", "GBP/NOK", "GBP/DKK", "GBP/SGD", "GBP/HKD", "GBP/MXN",
+          "GBP/ZAR", "GBP/TRY", "GBP/PLN",
+          "AUD/SGD", "AUD/HKD", "AUD/CNH", "NZD/SGD", "NZD/HKD", "CAD/SGD", "CAD/HKD",
+          "CHF/SEK", "CHF/NOK", "CHF/SGD", "CHF/ZAR", "CHF/TRY",
+          "SGD/JPY", "ZAR/JPY", "TRY/JPY", "MXN/JPY", "CNH/JPY", "HKD/JPY"
+        ]
+      };
+
+      const ALL_PAIRS = Object.entries(RAW_PAIRS).flatMap(function ([category, list]) {
+        return list.map(function (symbol) {
+          const [base, quote] = symbol.split("/");
+          const isJpy = quote === "JPY";
+          return {
+            symbol: symbol,
+            raw: base + quote,
+            base: base,
+            quote: quote,
+            category: category,
+            isJpy: isJpy,
+            pipSize: isJpy ? 0.01 : 0.0001,
+            pipLabel: isJpy ? "0.01 (2 dec)" : "0.0001 (4 dec)",
+            seedPrice: BASE_PRICES[symbol] || (isJpy ? 110.0 : 1.2500),
+            nickname: NICKNAMES[symbol] || "",
+            description: (CURRENCY_NAMES[base] || base) + " / " + (CURRENCY_NAMES[quote] || quote)
+          };
+        });
+      });
+
+      // Populate pair dropdown
+      const pairSelect = document.getElementById("pairSelect");
+      ALL_PAIRS.forEach(function (p) {
+        const opt = document.createElement("option");
+        opt.value = p.symbol;
+        opt.textContent = p.symbol + " (" + p.category + ")";
+        pairSelect.appendChild(opt);
+      });
+
+      // Tab switching
+      document.querySelectorAll(".tab-btn").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+          document.querySelectorAll(".view").forEach(v => v.classList.remove("active"));
+          btn.classList.add("active");
+          document.getElementById(btn.dataset.tab).classList.add("active");
+        });
+      });
+
+      // Gaussian random helper (Box-Muller)
+      function randn() {
+        let u = 0, v = 0;
+        while (u === 0) u = Math.random();
+        while (v === 0) v = Math.random();
+        return Math.sqrt(-2.0 * Math.log(u)) * Math.cos(2.0 * Math.PI * v);
+      }
+
+      // ---------- LIVE DATA ----------
+      // Latest rates: open.er-api.com (units per 1 USD, updated daily, ~160 currencies)
+      // History: Frankfurter (European Central Bank daily reference rates, ~30 currencies)
+      const FRANKFURTER = "https://api.frankfurter.dev/v1/";
+      const ECB_CCY = ["AUD","BRL","CAD","CHF","CNY","CZK","DKK","EUR","GBP","HKD","HUF","IDR","ILS","INR","ISK","JPY","KRW","MXN","MYR","NOK","NZD","PHP","PLN","RON","SEK","SGD","THB","TRY","USD","ZAR"];
+      const ecbCode = c => (c === "CNH" ? "CNY" : c); // ECB has onshore CNY only
+      let LIVE = null, LIVE_DATE = "";
+      // 15-minute data, refreshed about every 15 min by a GitHub Action (see scripts/fetch_fx.py)
+      // Data lives on the published `data` branch. When Pages serves that branch, files load from this site (works with a private repo);
+      // otherwise fall back to raw.githubusercontent.com (public repo only).
+      let DATA_BASE = window.FX_RAW;
+      window.FX_BASE.then(b => { DATA_BASE = b; });
+      const dfetch = (path, opts) => window.FX_BASE.then(b => { DATA_BASE = b; return fetch(b + path, opts); });
+      let FRESH = null, FRESH_TIME = 0;
+      const intraCache = {};
+      async function loadFresh() {
+        try {
+          const r = await dfetch("live.json?t=" + Date.now(), { cache: "no-store" });
+          if (!r.ok) return;
+          const j = await r.json();
+          FRESH = j.pairs; FRESH_TIME = j.updated * 1000;
+          Object.keys(intraCache).forEach(k => delete intraCache[k]);
+        } catch (e) {}
+      }
+      let COSTS = {}, COSTS_INFO = {}, CALENDAR = [], CAL_TIME = 0, COT = {};
+      async function loadCot() {
+        try { COT = (await (await dfetch("cot.json?t=" + Math.floor(Date.now() / 3.6e6))).json()).currencies || {}; } catch (e) {}
+      }
+      async function loadCosts() {
+        try {
+          const j = await (await fetch("data/costs.json?t=" + Math.floor(Date.now() / 3.6e6))).json();
+          COSTS = j.pairs || {}; COSTS_INFO = j;
+        } catch (e) {}
+      }
+      async function loadCalendar() {
+        try {
+          const j = await (await dfetch("calendar.json?t=" + Date.now(), { cache: "no-store" })).json();
+          CALENDAR = j.events || []; CAL_TIME = j.updated * 1000;
+        } catch (e) {}
+      }
+      function pairEvents(pair) {
+        const cur = [pair.base, pair.quote].map(c => c === "CNH" ? "CNY" : c);
+        return CALENDAR.filter(e => cur.includes(e.currency));
+      }
+
+      // ---------- snapshot-driven sections ----------
+      function curPair() { const sel = document.getElementById("pairSelect"); return ALL_PAIRS.find(p => p.symbol === sel.value) || ALL_PAIRS[0]; }
+      setTimeout(() => { const b = document.getElementById("psBal"); if (!b.value) b.value = document.getElementById("balanceInput").value; }, 0);
+      let SNAP = null, CORR = null;
+      const esc = t => String(t == null ? "" : t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+      const pct = v => v == null ? "n/a" : (v > 0 ? "+" : "") + v + "%";
+      async function loadSnap(pair) {
+        try { SNAP = await (await dfetch("snapshot/" + pair.raw + ".json?t=" + Math.floor(Date.now() / 6e5))).json(); } catch (e) { SNAP = null; }
+        if (!CORR) { try { CORR = await (await dfetch("correlation.json?t=" + Math.floor(Date.now() / 3.6e6))).json(); } catch (e) {} }
+        renderSnap(pair); renderSize(pair); renderAlerts(pair); renderJournal(pair);
+      }
+      function oddsTxt(o) {
+        if (!o) return "n/a";
+        const src = o.polymarket_pct || {};
+        const top = Object.entries(src).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([k, v]) => esc(k) + " " + v + "%").join(", ");
+        let t = esc((o.meeting || "").replace("?", "")) + ": " + top;
+        if (o.kalshi_pct) { const k = Object.entries(o.kalshi_pct).sort((a, b) => b[1] - a[1])[0]; if (k) t += " (Kalshi: " + esc(k[0]) + " " + k[1] + "%)"; }
+        return t;
+      }
+      function renderSnap(pair) {
+        const mb = document.getElementById("macroBox"), tb = document.getElementById("testsBox");
+        if (!SNAP) { mb.innerHTML = tb.innerHTML = '<p class="bt-note">Snapshot not available for this pair yet.</p>'; return; }
+        const S = SNAP, B = pair.base, Q = pair.quote, R = S.rates || {};
+        const box = (k, v) => '<div><div class="k">' + k + '</div><div class="v">' + v + '</div></div>';
+        const pr = c => R.policy && R.policy[c] ? R.policy[c].rate + "%" : "n/a";
+        const tr = S.trend || {};
+        let h = '<div class="bt-grid">' +
+          box("Trend D / 4h / 1h", [tr.daily, tr["4h"], tr["1h"]].map(x => x || "–").join(" / ")) +
+          box("Policy " + B + " / " + Q, pr(B) + " / " + pr(Q)) +
+          box("2-yr spread " + B + "−" + Q, R.yield_2y_spread == null ? "n/a" : (R.yield_2y_spread * 100).toFixed(0) + " bp") +
+          box("ATR daily / 1h", ((S.atr14_pips || {}).daily || "–") + " / " + ((S.atr14_pips || {})["1h"] || "–") + " pips") + '</div>';
+        h += '<p class="bt-note"><b>Next decisions.</b> ' + B + ": " + oddsTxt((R.next_meeting_odds || {})[B]) + "<br>" + Q + ": " + oddsTxt((R.next_meeting_odds || {})[Q]) + "</p>";
+        const ns = S.news_sentiment || {};
+        const nline = c => ns[c] ? "<b>" + c + "</b> " + ns[c].reading + " (" + ns[c].score + ")" : "<b>" + c + "</b> n/a";
+        h += '<p class="bt-note"><b>News tone (48h).</b> ' + nline(B) + " · " + nline(Q) + "</p>";
+        const heads = [].concat(...[B, Q].map(c => ((ns[c] || {}).headlines || []).slice(0, 3).map(x => ({ c, ...x }))));
+        if (heads.length) h += '<ul class="bt-note" style="margin:0 0 0.5rem 1rem;">' + heads.map(x => '<li>' + x.c + ' · <a href="' + esc(x.url) + '" target="_blank" style="color:#38bdf8;">' + esc(x.title) + '</a>' + (x.tone ? " (" + (x.tone > 0 ? "+" : "") + x.tone + ")" : "") + '</li>').join("") + '</ul>';
+        const g = S.risk_gauges || {};
+        const gname = { DXY: "DXY", VIX: "VIX", SP500_futures: "S&P fut", gold: "Gold", copper: "Copper", iron_ore: "Iron ore", wti_oil: "WTI oil" };
+        h += '<div class="bt-grid">' + Object.entries(g).map(([k, v]) => box(gname[k] || k, v.last + ' <span style="color:' + ((v.change_pct_1d || 0) >= 0 ? "#22c55e" : "#f43f5e") + '">' + pct(v.change_pct_1d) + '</span>')).join("") + '</div>';
+        (S.watch_levels || []).forEach(w => { h += '<p class="bt-note" style="color:#eab308;">Intervention watch ' + w.level + ': ' + esc(w.why) + ' (' + (w.distance_pips > 0 ? w.distance_pips + " pips away" : "price is " + Math.abs(w.distance_pips) + " pips beyond it") + ').</p>'; });
+        const mc = S.most_correlated_60d || [];
+        if (mc.length) h += '<p class="bt-note"><b>Moves with (60 days).</b> ' + mc.map(x => x.pair + " " + (x.corr > 0 ? "+" : "") + x.corr).join(", ") + '. Above 0.7, a trade in both is close to the same bet; below −0.7, the opposite direction is.</p>';
+        const rs = S.retail_sentiment;
+        h += rs ? '<p class="bt-note"><b>Retail crowd.</b> ' + rs.long_pct + '% long, ' + rs.short_pct + '% short' + (rs.contrarian !== "none" ? ' → contrarian lean: <b>' + rs.contrarian + '</b>' : ' (no strong lean)') + '. Source: ' + esc(rs.source) + '.</p>'
+                : '<p class="bt-note">Retail long/short is only published for the 14 most traded pairs.</p>';
+        if (S.generated_chicago) h += '<p class="bt-note" style="opacity:.7">Snapshot ' + esc(S.generated_chicago) + '.</p>';
+        mb.innerHTML = h;
+        let t = "";
+        const SD = S.strategies_daily;
+        const nm = { bos_retest: "BoS retest", trend_pullback: "Trend pullback (20/50)", mean_reversion: "RSI 25/75 fade", carry: "Carry + trend" };
+        const pc = x => x == null ? "–" : Math.round(x * 100) + "%";
+        if (SD) {
+          const best = SD.best_strategy_now;
+          t += '<p class="bt-note"><b>Best strategy now:</b> ' + (best ? nm[best.name] + ' (+' + best.out_of_sample.net_r + 'R out-of-sample)' : 'none, nothing made money out-of-sample') + '. Daily since ' + esc(S.daily_history_from) + '; stops 1×, 1.5×, 2× ATR, target 2× stop, after spread and rollover.</p>';
+          t += '<table class="bt-table"><thead><tr><th>Strategy</th><th>OOS trades</th><th>Win</th><th>Net R</th><th>Worst streak</th><th>Max DD (R)</th><th>Last 1y 1/1.5/2×ATR</th></tr></thead><tbody>' +
+            Object.entries(SD.strategies).map(([k, v]) => {
+              if (v.walk_forward) { const o = v.walk_forward.out_of_sample, l = v.by_stop_last_1y;
+                return '<tr><td>' + nm[k] + '</td><td>' + o.trades + '</td><td>' + pc(o.win_rate) + '</td><td>' + o.net_r + '</td><td>' + o.max_losing_streak + '</td><td>' + o.max_drawdown_r_worst_year + '</td><td>' + ["1.0", "1.5", "2.0"].map(x => (l[x + "xATR"] || {}).net_r ?? "–").join(" / ") + '</td></tr>'; }
+              if (v.by_stop_last_2y) { const l = v.by_stop_last_2y, m = l["1.5xATR"] || {};
+                return '<tr><td>' + nm[k] + ' (' + v.side + ', 2y only)</td><td>' + (m.trades || 0) + '</td><td>' + pc(m.win_rate) + '</td><td>' + (m.net_r ?? "–") + '</td><td>' + (m.max_losing_streak ?? "–") + '</td><td>' + (m.max_drawdown_r ?? "–") + '</td><td>' + ["1.0", "1.5", "2.0"].map(x => (l[x + "xATR"] || {}).net_r ?? "–").join(" / ") + '</td></tr>'; }
+              return '<tr><td>' + nm[k] + '</td><td colspan="6">' + esc(v.note || "") + '</td></tr>';
+            }).join("") + '</tbody></table><div class="legend">OOS = walk-forward: stop size picked on 2 years, traded blind the next year. Carry uses today\'s rate gap, so it is tested on 2 years only.</div>';
+        }
+        const ER = (S.event_reactions || {}).events || {};
+        const ek = Object.keys(ER);
+        if (ek.length) {
+          t += '<p class="bt-note" style="margin-top:0.6rem;"><b>Event reactions</b> (avg pips from just before the release; + = pair up). Beat = actual above forecast.</p>';
+          t += '<table class="bt-table"><thead><tr><th>Event</th><th>Beat 1h / 24h</th><th>As expected 1h / 24h</th><th>Missed 1h / 24h</th></tr></thead><tbody>' +
+            ek.map(k => { const sm = ER[k].summary; const c = g => sm[g]["1h"].n ? sm[g]["1h"].avg_pips + " / " + (sm[g]["24h"].avg_pips ?? "–") + " (" + sm[g]["1h"].n + ")" : "–";
+              return '<tr><td>' + esc(ER[k].label) + '</td><td>' + c("above") + '</td><td>' + c("as expected") + '</td><td>' + c("below") + '</td></tr>'; }).join("") + '</tbody></table><div class="legend">Last 16 of each within the 2 years of hourly data; (n) = how many.</div>';
+        }
+        const ss = S.sessions_1h;
+        if (ss) {
+          t += '<p class="bt-note" style="margin-top:0.6rem;"><b>1-hour retests by session since ' + esc(ss.from) + '</b> (stop 1.5×ATR, target 3×ATR, spread deducted). Hours in UTC.</p>';
+          t += '<table class="bt-table"><thead><tr><th>Session</th><th>Trades</th><th>Win</th><th>Avg R</th></tr></thead><tbody>' +
+            Object.entries(ss.by_session).map(([k, v]) => '<tr><td>' + k + '</td><td>' + v.trades + '</td><td>' + (v.trades ? Math.round(v.win_rate * 100) + "%" : "–") + '</td><td>' + (v.trades ? v.avg_r : "–") + '</td></tr>').join("") + '</tbody></table>';
+          const hrs = Object.entries(ss.by_hour_utc);
+          t += '<div style="display:flex;align-items:flex-end;gap:2px;height:70px;margin-top:0.5rem;">' + hrs.map(([hh, v]) => {
+            const w = v.trades ? v.win_rate : 0; const local = new Date(Date.UTC(2026, 0, 1, +hh)).getHours();
+            return '<div title="' + hh + ':00 UTC (' + local + ':00 your time): ' + (v.trades || 0) + ' trades, ' + Math.round(w * 100) + '% win" style="flex:1;background:' + (v.avg_r > 0 ? "#22c55e" : "#64748b") + ';height:' + Math.max(3, w * 100) + '%"></div>';
+          }).join("") + '</div><div class="legend">Win rate by entry hour, 00 to 23 UTC. Green = positive average R. Tap a bar for detail.</div>';
+        } else t += '<p class="bt-note">Hourly history is kept for the 28 major and cross pairs only.</p>';
+        tb.innerHTML = t || '<p class="bt-note">Not enough history.</p>';
+      }
+      // position size
+      function renderSize(pair) {
+        const bal = +document.getElementById("psBal").value || +document.getElementById("balanceInput").value || 0;
+        const risk = +document.getElementById("psRisk").value || 1, stop = +document.getElementById("psStop").value || 25;
+        const usdPerQuote = (LIVE && LIVE[pair.quote]) ? 1 / LIVE[pair.quote] : null;
+        const out = document.getElementById("psOut");
+        if (!usdPerQuote) { out.textContent = "No live rate for " + pair.quote + " yet."; return; }
+        const riskUsd = bal * risk / 100, perUnit = stop * pair.pipSize * usdPerQuote;
+        const units = Math.floor(riskUsd / perUnit / 1000) * 1000;
+        const spread = (COSTS[pair.symbol] || {}).typical_spread;
+        out.innerHTML = "Risking <b>$" + riskUsd.toFixed(2) + "</b> with a " + stop + "-pip stop: trade <b>" + units.toLocaleString() + " units</b> (" + (units / 100000).toFixed(2) + " lots). Each pip ≈ $" + (units * pair.pipSize * usdPerQuote).toFixed(2) +
+          (spread ? "; the spread alone costs about $" + (units * pair.pipSize * usdPerQuote * spread).toFixed(2) : "") + (units < 1000 ? ". That's under FOREX.com's 1,000-unit minimum: widen the stop or raise risk." : ".");
+      }
+      ["psBal", "psRisk", "psStop"].forEach(id => document.getElementById(id).addEventListener("input", () => renderSize(curPair())));
+      // journal
+      const J_KEY = "fx_journal";
+      const jLoad = () => { try { return JSON.parse(localStorage.getItem(J_KEY)) || []; } catch (e) { return []; } };
+      function renderJournal() {
+        const js = jLoad();
+        const tot = js.reduce((a, x) => a + (x.r || 0), 0);
+        document.getElementById("jList").innerHTML = js.length ? '<table class="bt-table"><thead><tr><th>Date</th><th>Pair</th><th>Side</th><th>R</th><th>Reason</th><th></th></tr></thead><tbody>' +
+          js.map((x, i) => '<tr><td>' + x.date + '</td><td>' + x.pair + '</td><td>' + x.side + '</td><td>' + (x.r == null ? "open" : x.r.toFixed(2)) + '</td><td>' + esc(x.reason) + '</td><td><a href="#" data-del="' + i + '" style="color:#f43f5e;">×</a></td></tr>').join("") +
+          '</tbody></table><p class="bt-note">' + js.length + ' trades, ' + js.filter(x => x.r > 0).length + ' wins, total ' + (tot >= 0 ? "+" : "") + tot.toFixed(2) + 'R. Saved on this device.</p>' : '<p class="bt-note">No trades logged yet.</p>';
+        document.querySelectorAll("[data-del]").forEach(a => a.onclick = e => { e.preventDefault(); const j = jLoad(); j.splice(+a.dataset.del, 1); localStorage.setItem(J_KEY, JSON.stringify(j)); renderJournal(); });
+      }
+      document.getElementById("jAdd").onclick = () => {
+        const p = curPair(), side = document.getElementById("jSide").value;
+        const en = +document.getElementById("jEntry").value, st = +document.getElementById("jStop").value, ex = document.getElementById("jExit").value;
+        if (!en || !st) { alert("Enter at least entry and stop."); return; }
+        const risk = Math.abs(en - st), r = ex === "" ? null : ((+ex - en) * (side === "Buy" ? 1 : -1)) / risk;
+        const j = jLoad(); j.unshift({ date: new Date().toISOString().slice(0, 10), pair: p.symbol, side, entry: en, stop: st, exit: ex === "" ? null : +ex, r, reason: document.getElementById("jReason").value });
+        localStorage.setItem(J_KEY, JSON.stringify(j)); renderJournal();
+      };
+      document.getElementById("jCsv").onclick = () => {
+        const rows = [["date", "pair", "side", "entry", "stop", "exit", "r", "reason"]].concat(jLoad().map(x => [x.date, x.pair, x.side, x.entry, x.stop, x.exit, x.r, '"' + (x.reason || "").replace(/"/g, '""') + '"']));
+        const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([rows.map(r => r.join(",")).join("\n")], { type: "text/csv" })); a.download = "trade-journal.csv"; a.click();
+      };
+      // alerts (page-side)
+      const A_KEY = "fx_alerts";
+      const aLoad = () => { try { return JSON.parse(localStorage.getItem(A_KEY)) || []; } catch (e) { return []; } };
+      function renderAlerts() {
+        const as = aLoad();
+        document.getElementById("aList").innerHTML = as.length ? '<p class="bt-note">' + as.map((a, i) => a.pair + " " + a.dir + " " + a.level + (a.hit ? " ✓ hit" : "") + ' <a href="#" data-adel="' + i + '" style="color:#f43f5e;">×</a>').join(" · ") + '</p>' : "";
+        document.querySelectorAll("[data-adel]").forEach(x => x.onclick = e => { e.preventDefault(); const a = aLoad(); a.splice(+x.dataset.adel, 1); localStorage.setItem(A_KEY, JSON.stringify(a)); renderAlerts(); });
+        const cb = document.getElementById("corrBox");
+        if (CORR && CORR.pairs) {
+          const col = v => v == null ? "#1e293b" : v > 0 ? "rgba(34,197,94," + Math.abs(v) + ")" : "rgba(244,63,94," + Math.abs(v) + ")";
+          cb.innerHTML = '<p class="bt-note"><b>Correlation, last 60 days.</b> Green moves together, red moves opposite.</p><div style="overflow-x:auto"><table class="bt-table" style="font-size:0.68rem"><tr><th></th>' + CORR.pairs.map(p => '<th>' + p.replace("/", "") + '</th>').join("") + '</tr>' +
+            CORR.matrix.map((row, i) => '<tr><th>' + CORR.pairs[i].replace("/", "") + '</th>' + row.map(v => '<td style="background:' + col(v) + '">' + (v == null ? "" : v.toFixed(1)) + '</td>').join("") + '</tr>').join("") + '</table></div>';
+        }
+      }
+      document.getElementById("aAdd").onclick = () => {
+        const lv = +document.getElementById("aLevel").value; if (!lv) return;
+        if (window.Notification && Notification.permission === "default") Notification.requestPermission();
+        const a = aLoad(); a.push({ pair: curPair().symbol, raw: curPair().raw, dir: document.getElementById("aDir").value, level: lv }); localStorage.setItem(A_KEY, JSON.stringify(a)); renderAlerts();
+      };
+      async function checkAlerts() {
+        const as = aLoad().filter(a => !a.hit); if (!as.length) return;
+        try {
+          const live = await (await dfetch("live.json?t=" + Math.floor(Date.now() / 6e4))).json();
+          let changed = false;
+          aLoad().forEach((a, i, all) => {
+            const p = (live.pairs[a.pair] || {}).price; if (a.hit || p == null) return;
+            if ((a.dir === "above" && p >= a.level) || (a.dir === "below" && p <= a.level)) {
+              all[i].hit = true; changed = true; localStorage.setItem(A_KEY, JSON.stringify(all));
+              const msg = a.pair + " is " + a.dir + " " + a.level + " (now " + p + ")";
+              if (window.Notification && Notification.permission === "granted") new Notification("FX alert", { body: msg }); else alert(msg);
+            }
+          });
+          if (changed) renderAlerts();
+        } catch (e) {}
+      }
+      setInterval(checkAlerts, 60000);
+
+      function renderInfo(pair) {
+        const c = COSTS[pair.symbol] || {};
+        const box = (k, v) => '<div><div class="k">' + k + '</div><div class="v">' + v + '</div></div>';
+        const roll = v => v === undefined ? "n/a" : (v >= 0 ? "+$" : "-$") + Math.abs(v).toFixed(2);
+        document.getElementById("costGrid").innerHTML =
+          box("Typical spread", c.typical_spread !== undefined ? c.typical_spread + " pips" : "n/a") +
+          box("Rollover long / night", roll(c.rollover_long)) +
+          box("Rollover short / night", roll(c.rollover_short));
+        const cotTxt = ccy => {
+          const c = COT[ccy]; if (!c) return null;
+          const chg = (c.change_week >= 0 ? "+" : "") + c.change_week.toLocaleString();
+          return "<b>" + ccy + "</b> " + c.spec_pct_long + "% long, 52-wk index " + Math.round(c.cot_index_52w) + "/100 (" + chg + " contracts this week)";
+        };
+        const parts = [cotTxt(pair.base), cotTxt(pair.quote)].filter(Boolean);
+        const cb = COT[pair.base], cq = COT[pair.quote];
+        let lean = "";
+        if (cb && cq) { const d = cb.cot_index_52w - cq.cot_index_52w; lean = d > 20 ? " Speculators lean " + pair.base + "." : d < -20 ? " Speculators lean " + pair.quote + "." : " No clear lean."; }
+        document.getElementById("cotLine").innerHTML = parts.length
+          ? "Futures speculators (CFTC, week of " + (cb || cq).report_date + "): " + parts.join(" · ") + "." + lean
+          : "No CFTC futures data for " + pair.base + " or " + pair.quote + ".";
+        const now = Date.now() / 1000;
+        const evs = pairEvents(pair).filter(e => e.time >= now - 3600 && e.impact !== "Holiday" && e.impact !== "Low").slice(0, 6);
+        const fmt = t => new Date(t * 1000).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" });
+        document.getElementById("eventsList").innerHTML = evs.length
+          ? '<table class="bt-table"><thead><tr><th>When</th><th>Ccy</th><th>Event</th><th>Impact</th><th>Fcst</th><th>Prev</th></tr></thead><tbody>' +
+            evs.map(e => '<tr><td>' + fmt(e.time) + '</td><td>' + e.currency + '</td><td>' + e.title + (e.actual ? ' <b>(' + e.actual + ')</b>' : '') + '</td><td class="imp-' + e.impact + '">' + e.impact + '</td><td>' + (e.forecast || "") + '</td><td>' + (e.previous || "") + '</td></tr>').join("") + '</tbody></table>'
+          : '<p class="bt-note">' + (CALENDAR.length ? "No medium or high-impact news for " + pair.base + " or " + pair.quote + " the rest of this week." : "News calendar not loaded yet.") + '</p>';
+        const lock = pairEvents(pair).find(e => e.impact === "High" && Math.abs(e.time - now) <= 3600);
+        const nl = document.getElementById("newsLock");
+        nl.style.display = lock ? "" : "none";
+        if (lock) nl.textContent = "No new trades: high-impact news " + lock.currency + " " + lock.title + " at " + fmt(lock.time) + " (within 1 hour).";
+        loadSnap(pair);
+        document.getElementById("snapLink").innerHTML = 'Costs: FOREX.com standard account (spreads ' + (COSTS_INFO.as_of || "") + '). News: Forex Factory. Full snapshot for this pair: <a href="' +
+          DATA_BASE + 'snapshot/' + pair.raw + '.json" target="_blank" style="color:#38bdf8;">' + pair.raw + '.json</a>';
+      }
+      async function loadIntraday(pair) {
+        if (intraCache[pair.symbol]) return intraCache[pair.symbol];
+        const r = await dfetch("intraday/" + pair.raw + ".json?t=" + FRESH_TIME, { cache: "no-store" });
+        if (!r.ok) throw new Error("intraday " + r.status);
+        const j = await r.json();
+        const c = j.t.map((t, i) => ({ ts: t * 1000, date: new Date(t * 1000).toISOString(), open: j.o[i], high: j.h[i], low: j.l[i], close: j.c[i] }));
+        intraCache[pair.symbol] = c;
+        return c;
+      }
+      function hourly(c15) {
+        const out = []; let cur = null, key = -1;
+        c15.forEach(c => {
+          const h = Math.floor(c.ts / 3600000);
+          if (h !== key) { key = h; cur = Object.assign({}, c); out.push(cur); }
+          else { cur.high = Math.max(cur.high, c.high); cur.low = Math.min(cur.low, c.low); cur.close = c.close; }
+        });
+        return out;
+      }
+      const clock = ms => new Date(ms).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+      const histCache = {};
+
+      function livePrice(pair) {
+        if (FRESH && FRESH[pair.symbol] && FRESH[pair.symbol].price) return FRESH[pair.symbol].price;
+        if (LIVE && LIVE[pair.base] && LIVE[pair.quote]) return LIVE[pair.quote] / LIVE[pair.base];
+        return pair.seedPrice;
+      }
+      function fmtPrice(pair, p) {
+        const d = p >= 100 ? 2 : p >= 10 ? 3 : 4;
+        return p.toFixed(pair.isJpy ? Math.min(d, 3) : d);
+      }
+      async function loadLive() {
+        try {
+          const r = await fetch("https://open.er-api.com/v6/latest/USD");
+          const j = await r.json();
+          if (j.result === "success") {
+            LIVE = j.rates;
+            LIVE_DATE = new Date(j.time_last_update_unix * 1000).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+          }
+        } catch (e) { LIVE = null; }
+      }
+      function hasHistory(pair) {
+        return ECB_CCY.includes(ecbCode(pair.base)) && ECB_CCY.includes(ecbCode(pair.quote));
+      }
+      async function loadHistory(pair) {
+        if (histCache[pair.symbol]) return histCache[pair.symbol];
+        const start = new Date(Date.now() - 2 * 366 * 864e5).toISOString().slice(0, 10);
+        const url = FRANKFURTER + start + "..?from=" + ecbCode(pair.base) + "&to=" + ecbCode(pair.quote);
+        const r = await fetch(url);
+        if (!r.ok) throw new Error("history " + r.status);
+        const j = await r.json();
+        const q = ecbCode(pair.quote);
+        const series = Object.keys(j.rates).sort().map(d => ({ date: d, close: j.rates[d][q] })).filter(x => x.close);
+        histCache[pair.symbol] = series;
+        return series;
+      }
+      function dailyCandles(series) {
+        const s = series.slice(-131);
+        const out = [];
+        for (let i = 1; i < s.length; i++) {
+          const open = s[i - 1].close, close = s[i].close;
+          out.push({ date: s[i].date, open, close, high: Math.max(open, close), low: Math.min(open, close) });
+        }
+        return out;
+      }
+      function weeklyCandles(series) {
+        const weeks = [];
+        let cur = null, key = "";
+        series.forEach(x => {
+          const d = new Date(x.date + "T00:00:00Z");
+          const monday = new Date(d.getTime() - ((d.getUTCDay() + 6) % 7) * 864e5).toISOString().slice(0, 10);
+          if (monday !== key) {
+            key = monday;
+            cur = { date: monday, open: x.close, high: x.close, low: x.close, close: x.close };
+            weeks.push(cur);
+          } else {
+            cur.high = Math.max(cur.high, x.close);
+            cur.low = Math.min(cur.low, x.close);
+            cur.close = x.close;
+          }
+        });
+        return weeks.slice(-104);
+      }
+      function realizedVol(series) {
+        const s = series.slice(-253);
+        const rets = [];
+        for (let i = 1; i < s.length; i++) rets.push(Math.log(s[i].close / s[i - 1].close));
+        if (rets.length < 20) return null;
+        const m = rets.reduce((a, b) => a + b, 0) / rets.length;
+        const v = rets.reduce((a, b) => a + (b - m) * (b - m), 0) / (rets.length - 1);
+        return Math.sqrt(v * 252) * 100;
+      }
+
+      function tfIsWeekly(c) { return c.length > 1 && c[1].date && (new Date(c[1].date) - new Date(c[0].date)) > 5 * 864e5; }
+
+      function simulatedCandles(pair) {
+        const sigma = parseFloat(document.getElementById("volInput").value) / 100;
+        const n = 75, dt = 1 / 252;
+        const candles = [];
+        let price = livePrice(pair);
+        for (let i = 0; i < n; i++) {
+          const open = price;
+          const shock = sigma * Math.sqrt(dt) * randn();
+          const close = open * Math.exp(-0.5 * sigma * sigma * dt + shock);
+          const wickUp = Math.abs(randn()) * open * sigma * Math.sqrt(dt) * 0.65;
+          const wickDn = Math.abs(randn()) * open * sigma * Math.sqrt(dt) * 0.65;
+          candles.push({ date: "", open, close, high: Math.max(open, close) + wickUp, low: Math.min(open, close) - wickDn });
+          price = close;
+        }
+        return candles;
+      }
+
+      // ---------- BACKTEST ----------
+      // Market structure: swing highs/lows are pivots (higher/lower than 2 candles on each side).
+      // BoS = a close beyond the latest confirmed swing; retest = within 12 candles price returns
+      // to the broken level and closes back on the breakout side.
+      function findStructure(candles) {
+        const n = candles.length, L = 2;
+        let lastHigh = null, lastLow = null;
+        const bos = [], retests = [];
+        // Typical candle range (avg of last 14), used as a small tolerance for "touching" a level
+        const atr = i => { let s = 0, c = 0; for (let k = Math.max(0, i - 13); k <= i; k++) { s += candles[k].high - candles[k].low; c++; } return s / c; };
+        for (let i = 0; i < n; i++) {
+          const p = i - L; // pivot becomes confirmed L candles later
+          if (p >= L) {
+            let isH = true, isL = true;
+            for (let k = 1; k <= L; k++) {
+              if (!(candles[p].high > candles[p - k].high && candles[p].high >= candles[p + k].high)) isH = false;
+              if (!(candles[p].low < candles[p - k].low && candles[p].low <= candles[p + k].low)) isL = false;
+            }
+            if (isH) lastHigh = { idx: p, level: candles[p].high };
+            if (isL) lastLow = { idx: p, level: candles[p].low };
+          }
+          if (lastHigh && candles[i].close > lastHigh.level) {
+            const lvl = lastHigh.level;
+            bos.push({ dir: "bull", idx: i, level: lvl });
+            for (let j = i + 1; j < Math.min(n, i + 12); j++) {
+              if (candles[j].low <= lvl + 0.25 * atr(j) && candles[j].close >= lvl) { retests.push({ dir: "bull", idx: j, price: lvl }); break; }
+              if (candles[j].close < lvl) break; // failed breakout
+            }
+            lastHigh = null;
+          } else if (lastLow && candles[i].close < lastLow.level) {
+            const lvl = lastLow.level;
+            bos.push({ dir: "bear", idx: i, level: lvl });
+            for (let j = i + 1; j < Math.min(n, i + 12); j++) {
+              if (candles[j].high >= lvl - 0.25 * atr(j) && candles[j].close <= lvl) { retests.push({ dir: "bear", idx: j, price: lvl }); break; }
+              if (candles[j].close > lvl) break;
+            }
+            lastLow = null;
+          }
+        }
+        return { bos, retests };
+      }
+      function findRetests(candles) {
+        return findStructure(candles).retests.map(r => ({ dir: r.dir === "bull" ? "buy" : "sell", idx: r.idx, level: r.price }));
+      }
+
+      function backtest(candles, pair, slPips, tpPips, maxHold) {
+        const sl = slPips * pair.pipSize, tp = tpPips * pair.pipSize, rr = tpPips / slPips;
+        const cost = COSTS[pair.symbol] || {};
+        const spreadR = (cost.typical_spread || 0) / slPips;
+        const usdPerQuote = (LIVE && LIVE[pair.quote]) ? 1 / LIVE[pair.quote] : null;
+        const risk10k = usdPerQuote ? slPips * pair.pipSize * 10000 * usdPerQuote : null;
+        const trades = [];
+        let busyUntil = -1;
+        findRetests(candles).forEach(sig => {
+          if (sig.idx <= busyUntil || sig.idx >= candles.length - 1) return; // one trade at a time
+          const entry = candles[sig.idx].close;
+          const isBuy = sig.dir === "buy";
+          const stop = isBuy ? entry - sl : entry + sl;
+          const target = isBuy ? entry + tp : entry - tp;
+          let r = null, exitIdx = null, how = "";
+          for (let k = sig.idx + 1; k < Math.min(candles.length, sig.idx + 1 + maxHold); k++) {
+            const c = candles[k];
+            const hitStop = isBuy ? c.low <= stop : c.high >= stop;
+            const hitTarget = isBuy ? c.high >= target : c.low <= target;
+            if (hitStop) { r = -1; exitIdx = k; how = "Stop"; break; }          // stop first if both (conservative)
+            if (hitTarget) { r = rr; exitIdx = k; how = "Target"; break; }
+          }
+          if (r === null) {
+            exitIdx = Math.min(candles.length - 1, sig.idx + maxHold);
+            if (exitIdx === candles.length - 1 && sig.idx + maxHold > candles.length - 1) {
+              trades.push({ date: candles[sig.idx].date, dir: sig.dir, entry, r: null, how: "Open" });
+              busyUntil = candles.length; return;
+            }
+            const move = (candles[exitIdx].close - entry) * (isBuy ? 1 : -1);
+            r = move / sl; how = "Time exit";
+          }
+          const nights = (new Date(candles[exitIdx].date) - new Date(candles[sig.idx].date)) / 864e5;
+          const roll = (isBuy ? cost.rollover_long : cost.rollover_short) || 0;
+          const rollR = risk10k ? roll * nights / risk10k : 0;
+          r = r - spreadR + rollR;
+          trades.push({ date: candles[sig.idx].date, exitDate: candles[exitIdx].date, dir: sig.dir, entry, r, how });
+          busyUntil = exitIdx;
+        });
+        return trades;
+      }
+
+      async function runBacktest() {
+        const pair = ALL_PAIRS.find(p => p.symbol === pairSelect.value) || ALL_PAIRS[0];
+        const out = document.getElementById("btResult");
+        if (!hasHistory(pair)) { out.innerHTML = '<p class="bt-note">No free daily history for ' + pair.symbol + ', so it can\'t be backtested.</p>'; return; }
+        out.innerHTML = '<p class="bt-note">Running...</p>';
+        let series;
+        try { series = await loadHistory(pair); } catch (e) { out.innerHTML = '<p class="bt-note">Could not load history. Try again in a minute.</p>'; return; }
+        const all = [];
+        for (let i = 1; i < series.length; i++) {
+          const o = series[i - 1].close, c = series[i].close;
+          all.push({ date: series[i].date, open: o, close: c, high: Math.max(o, c), low: Math.min(o, c) });
+        }
+        const slPips = parseFloat(document.getElementById("slInput").value);
+        const tpPips = parseFloat(document.getElementById("tpInput").value);
+        const balance = Math.max(100, parseFloat(document.getElementById("balanceInput").value) || 10000);
+        const riskPct = parseFloat(document.getElementById("riskInput").value);
+        const trades = backtest(all, pair, slPips, tpPips, 30);
+        const closed = trades.filter(t => t.r !== null);
+        const open = trades.find(t => t.r === null);
+        if (!closed.length) { out.innerHTML = '<p class="bt-note">No completed signals in the last 2 years for these settings.</p>'; return; }
+        const wins = closed.filter(t => t.r > 0).length;
+        const winRate = wins / closed.length;
+        const netR = closed.reduce((a, t) => a + t.r, 0);
+        const avgR = netR / closed.length;
+        let eq = balance, peak = balance, maxDd = 0, streak = 0, maxStreak = 0;
+        closed.forEach(t => {
+          eq += eq * (riskPct / 100) * t.r;
+          peak = Math.max(peak, eq); maxDd = Math.max(maxDd, (peak - eq) / peak);
+          streak = t.r < 0 ? streak + 1 : 0; maxStreak = Math.max(maxStreak, streak);
+        });
+        const money = v => (v < 0 ? "-$" : "$") + Math.abs(v).toLocaleString(undefined, { maximumFractionDigits: 2 });
+        const box = (k, v, cls) => '<div><div class="k">' + k + '</div><div class="v ' + (cls || '') + '">' + v + '</div></div>';
+        const rows = closed.slice(-10).reverse().map(t =>
+          '<tr><td>' + t.date + '</td><td>' + (t.dir === "buy" ? "Buy" : "Sell") + '</td><td>' + fmtPrice(pair, t.entry) + '</td><td>' + t.how + '</td><td class="' + (t.r > 0 ? 'win' : 'loss') + '">' + (t.r > 0 ? '+' : '') + t.r.toFixed(2) + 'R</td></tr>').join("");
+        out.innerHTML =
+          '<div class="bt-grid">' +
+            box("Trades", closed.length) +
+            box("Win rate", (winRate * 100).toFixed(0) + "%") +
+            box("Avg per trade", (avgR >= 0 ? "+" : "") + avgR.toFixed(2) + "R", avgR >= 0 ? "win" : "loss") +
+            box("Result on " + money(balance), money(eq - balance), eq >= balance ? "win" : "loss") +
+            box("Max drawdown", (maxDd * 100).toFixed(1) + "%") +
+            box("Worst losing streak", maxStreak) +
+          '</div>' +
+          (open ? '<p class="bt-note">Signal still open: ' + (open.dir === "buy" ? "Buy" : "Sell") + ' from ' + open.date + ' at ' + fmtPrice(pair, open.entry) + '.</p>' : '') +
+          '<p class="bt-note">' + series[0].date + ' to ' + series[series.length - 1].date + ', daily ECB fixes, ' + slPips + '-pip stop, ' + tpPips + '-pip target, after costs (spread ' + ((COSTS[pair.symbol] || {}).typical_spread ?? 0) + ' pips + overnight rollover), exit after 30 days if neither is hit. If a day touches both, it counts as a loss. Past results don\'t guarantee future ones.</p>' +
+          '<button class="btn" id="btUseWr" type="button">Use ' + (winRate * 100).toFixed(0) + '% in Monte Carlo</button>' +
+          '<table class="bt-table"><thead><tr><th>Date</th><th>Side</th><th>Entry</th><th>Exit</th><th>Result</th></tr></thead><tbody>' + rows + '</tbody></table>';
+        document.getElementById("btUseWr").addEventListener("click", () => {
+          const wr = Math.min(80, Math.max(20, Math.round(winRate * 100)));
+          document.getElementById("wrInput").value = wr;
+          saveInputs();
+          runCalibrationAndMonteCarlo();
+        });
+      }
+
+      // Remember the user's own numbers on this device
+      const SAVE_IDS = ["balanceInput", "riskInput", "slInput", "tpInput", "wrInput", "volInput", "modeSelect", "tfSelect"];
+      function saveInputs() {
+        const o = { pair: pairSelect.value };
+        SAVE_IDS.forEach(id => { o[id] = document.getElementById(id).value; });
+        try { localStorage.setItem("fx_inputs", JSON.stringify(o)); } catch (e) {}
+      }
+      function restoreInputs() {
+        try {
+          const o = JSON.parse(localStorage.getItem("fx_inputs") || "null");
+          if (!o) return;
+          SAVE_IDS.forEach(id => { if (o[id] !== undefined) document.getElementById(id).value = o[id]; });
+          if (o.pair && ALL_PAIRS.some(p => p.symbol === o.pair)) pairSelect.value = o.pair;
+        } catch (e) {}
+      }
+
+      let chartToken = 0;
+      async function generateAndDrawPriceAction() {
+        const token = ++chartToken;
+        const pair = ALL_PAIRS.find(p => p.symbol === pairSelect.value) || ALL_PAIRS[0];
+        const mode = document.getElementById("modeSelect").value;
+        const tf = document.getElementById("tfSelect").value;
+        const src = document.getElementById("chartSource");
+        let candles, note;
+        if (mode === "real" && (tf === "m15" || tf === "h1")) {
+          src.textContent = "Loading 15-minute prices...";
+          try {
+            const c15 = await loadIntraday(pair);
+            if (token !== chartToken) return;
+            candles = tf === "h1" ? hourly(c15) : c15.slice(-160);
+            note = "Real data: Yahoo Finance " + (tf === "h1" ? "1-hour" : "15-minute") + " candles, last candle " + clock(c15[c15.length - 1].ts) +
+              ", data updated " + clock(FRESH_TIME) + ". Refreshes about every 15 minutes.";
+          } catch (e) {
+            candles = simulatedCandles(pair);
+            note = "Could not load 15-minute data right now; showing a simulated path from the latest rate.";
+          }
+        } else if (mode === "real" && hasHistory(pair)) {
+          src.textContent = "Loading real prices...";
+          try {
+            const series = await loadHistory(pair);
+            if (token !== chartToken) return;
+            candles = tf === "weekly" ? weeklyCandles(series) : dailyCandles(series);
+            const lastFix = series[series.length - 1];
+            if (tf === "daily" && FRESH && FRESH[pair.symbol] && FRESH_TIME > Date.parse(lastFix.date + "T16:00:00Z")) {
+              const lp = FRESH[pair.symbol].price, o = lastFix.close;
+              candles.push({ date: new Date(FRESH_TIME).toISOString().slice(0, 10), open: o, close: lp, high: Math.max(o, lp), low: Math.min(o, lp), live: true });
+            }
+            const last = series[series.length - 1];
+            const rv = realizedVol(series);
+            note = "Real data: European Central Bank daily reference rates (via Frankfurter), last fix " + last.date + " = " + fmtPrice(pair, last.close) +
+              (pair.base === "CNH" || pair.quote === "CNH" ? " (onshore CNY used for CNH)" : "") +
+              (tf === "daily" ? ". One fix a day, so daily candles have no wicks." : ". Weekly high/low come from the daily fixes.") +
+              (rv ? " Realized volatility (1y): " + rv.toFixed(1) + "%." : "") +
+              (tf === "daily" && candles[candles.length - 1].live ? " Last candle = live price at " + clock(FRESH_TIME) + "." : "");
+          } catch (e) {
+            candles = simulatedCandles(pair);
+            note = "Could not load history right now; showing a simulated path from today's rate.";
+          }
+        } else {
+          candles = simulatedCandles(pair);
+          note = mode === "real"
+            ? "No free daily history for " + pair.symbol + "; showing a simulated path starting at today's rate " + fmtPrice(pair, livePrice(pair)) + "."
+            : "Simulated practice path (random), starting at today's rate " + fmtPrice(pair, livePrice(pair)) + ".";
+        }
+        src.textContent = note;
+        document.getElementById("chartTitle").textContent = "2. " + pair.symbol + " " +
+          (note.startsWith("Real") ? (tf === "weekly" ? "Weekly" : "Daily") + " Chart" : "Simulated Path") + " + Supply/Demand + BoS & Retest";
+        const n = candles.length;
+
+        // Detect Supply & Demand zones (strong impulse candle following a small base candle)
+        const zones = [];
+        for (let i = 2; i < n - 3; i++) {
+          const prevBody = Math.abs(candles[i - 1].close - candles[i - 1].open);
+          const currBody = Math.abs(candles[i].close - candles[i].open);
+          if (currBody > prevBody * 2.2) {
+            const isDemand = candles[i].close > candles[i].open;
+            zones.push({
+              type: isDemand ? "demand" : "supply",
+              startIdx: i - 1,
+              top: candles[i - 1].high,
+              bottom: candles[i - 1].low
+            });
+          }
+        }
+
+        // Detect Break of Structure (BoS) + Retest
+        const structure = findStructure(candles);
+        const bosEvents = structure.bos;
+        const retests = structure.retests;
+
+        // Draw on Canvas
+        const canvas = document.getElementById("priceCanvas");
+        const ctx = canvas.getContext("2d");
+        const W = canvas.width, H = canvas.height;
+        ctx.clearRect(0, 0, W, H);
+
+        const padL = 16, padR = 66, padT = 18, padB = 30;
+        const plotW = W - padL - padR;
+        const plotH = H - padT - padB;
+        const minP = Math.min(...candles.map(c => c.low));
+        const maxP = Math.max(...candles.map(c => c.high));
+        const range = (maxP - minP) || pair.pipSize * 10;
+
+        const xOf = idx => padL + (idx / (n - 1)) * plotW;
+        const yOf = p => padT + ((maxP - p) / range) * plotH;
+
+        // Grid & right-axis price ticks
+        ctx.strokeStyle = "#1e293b";
+        ctx.fillStyle = "#94a3b8";
+        ctx.font = "11px monospace";
+        for (let g = 0; g <= 4; g++) {
+          const p = minP + (range * g) / 4;
+          const y = yOf(p);
+          ctx.beginPath();
+          ctx.moveTo(padL, y);
+          ctx.lineTo(W - padR, y);
+          ctx.stroke();
+          ctx.fillText(fmtPrice(pair, p), W - padR + 6, y + 4);
+        }
+        // Date labels along the bottom (real data only)
+        if (candles[0].date) {
+          ctx.fillStyle = "#94a3b8";
+          const steps = 5;
+          for (let k = 0; k <= steps; k++) {
+            const idx = Math.round((n - 1) * k / steps);
+            const d = new Date(candles[idx].ts || (candles[idx].date + "T00:00:00Z"));
+            const lbl = candles[idx].ts
+              ? new Date(candles[idx].ts).toLocaleString([], { weekday: "short", hour: "numeric" })
+              : d.toLocaleDateString(undefined, { month: "short", day: "numeric", timeZone: "UTC" }) + (tfIsWeekly(candles) ? " '" + String(d.getUTCFullYear()).slice(2) : "");
+            const x = Math.min(Math.max(xOf(idx) - 18, padL), W - padR - 50);
+            ctx.fillText(lbl, x, H - 8);
+          }
+        }
+
+        // Draw Supply & Demand rectangles (limit to latest 4 zones for clarity)
+        zones.slice(-4).forEach(z => {
+          const x1 = xOf(z.startIdx);
+          const y1 = yOf(z.top);
+          const h = Math.max(4, yOf(z.bottom) - y1);
+          ctx.fillStyle = z.type === "demand" ? "rgba(34, 197, 94, 0.16)" : "rgba(244, 63, 94, 0.16)";
+          ctx.fillRect(x1, y1, W - padR - x1, h);
+        });
+
+        // Draw BoS horizontal lines
+        bosEvents.slice(-3).forEach(b => {
+          const y = yOf(b.level);
+          ctx.strokeStyle = "#38bdf8";
+          ctx.setLineDash([4, 3]);
+          ctx.beginPath();
+          ctx.moveTo(xOf(b.idx), y);
+          ctx.lineTo(Math.min(W - padR, xOf(b.idx) + 95), y);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.fillStyle = "#38bdf8";
+          ctx.fillText("BoS", xOf(b.idx) + 4, y - 4);
+        });
+
+        // Draw Candlesticks
+        const barW = Math.max(3, (plotW / n) * 0.62);
+        candles.forEach((c, i) => {
+          const x = xOf(i);
+          const isUp = c.close >= c.open;
+          ctx.strokeStyle = isUp ? "#22c55e" : "#f43f5e";
+          ctx.fillStyle = isUp ? "#22c55e" : "#f43f5e";
+          ctx.beginPath();
+          ctx.moveTo(x, yOf(c.high));
+          ctx.lineTo(x, yOf(c.low));
+          ctx.stroke();
+          const top = yOf(Math.max(c.open, c.close));
+          const height = Math.max(2, yOf(Math.min(c.open, c.close)) - top);
+          ctx.fillRect(x - barW / 2, top, barW, height);
+        });
+
+        // Draw Retest markers
+        retests.forEach(r => {
+          const x = xOf(r.idx);
+          const y = yOf(r.price);
+          ctx.fillStyle = "#eab308";
+          ctx.beginPath();
+          ctx.arc(x, y, 5, 0, Math.PI * 2);
+          ctx.fill();
+        });
+      }
+
+      // METHOD 4 & 5: Parameter Calibration + Monte Carlo Simulation
+      function runCalibrationAndMonteCarlo() {
+        const pair = ALL_PAIRS.find(p => p.symbol === pairSelect.value) || ALL_PAIRS[0];
+        const balance = Math.max(100, parseFloat(document.getElementById("balanceInput").value) || 10000);
+        const riskPct = parseFloat(document.getElementById("riskInput").value);
+        const slPips = parseFloat(document.getElementById("slInput").value);
+        const tpPips = parseFloat(document.getElementById("tpInput").value);
+        const winRate = parseFloat(document.getElementById("wrInput").value) / 100;
+        const vol = document.getElementById("volInput").value;
+
+        const rr = tpPips / slPips;
+        const riskDollars = balance * (riskPct / 100);
+        // Approximate standard lot pip value ($10/pip for USD quote, ~$6.60 for JPY quote)
+        // Pip value of 1 standard lot (100,000 units) in USD, from live rates
+        const pipQuote = 100000 * pair.pipSize;
+        const stdPipVal = (LIVE && LIVE[pair.quote]) ? pipQuote / LIVE[pair.quote] : (pair.isJpy ? (1000 / pair.seedPrice) : 10);
+        const lotSize = riskDollars / (slPips * stdPipVal);
+        const expectancyR = (winRate * rr) - (1 - winRate);
+
+        document.getElementById("balVal").textContent = "$" + balance.toLocaleString();
+        document.getElementById("riskVal").textContent = riskPct.toFixed(2) + "% ($" + riskDollars.toFixed(0) + ")";
+        document.getElementById("slVal").textContent = slPips + " pips";
+        document.getElementById("tpVal").textContent = tpPips + " pips (" + rr.toFixed(2) + "R)";
+        document.getElementById("wrVal").textContent = Math.round(winRate * 100) + "%";
+        document.getElementById("volVal").textContent = vol + "%";
+        const simMode = document.getElementById("modeSelect").value === "sim";
+        document.getElementById("volField").style.display = simMode ? "" : "none";
+        document.getElementById("tfField").style.display = simMode ? "none" : "";
+
+        renderInfo(pair);
+        document.getElementById("calibratedMetrics").innerHTML =
+          '<div class="metric-box"><div class="k">Calibrated Lot Size</div><div class="v">' + lotSize.toFixed(2) + ' lots</div></div>' +
+          '<div class="metric-box"><div class="k">Risk / Reward</div><div class="v">1 : ' + rr.toFixed(2) + '</div></div>' +
+          '<div class="metric-box"><div class="k">Expectancy / Trade</div><div class="v" style="color:' + (expectancyR >= 0 ? '#22c55e' : '#f43f5e') + ';">' + (expectancyR >= 0 ? '+' : '') + expectancyR.toFixed(2) + 'R</div></div>' +
+          '<div class="metric-box"><div class="k">Live Rate' + (FRESH && FRESH[pair.symbol] ? ' (' + clock(FRESH_TIME) + ')' : (LIVE_DATE ? ' (' + LIVE_DATE + ')' : '')) + '</div><div class="v">' + fmtPrice(pair, livePrice(pair)) + '</div></div>' +
+          '<div class="metric-box"><div class="k">Pip Value / Lot</div><div class="v">$' + stdPipVal.toFixed(2) + '</div></div>';
+
+        // Run 250 Monte Carlo paths over 100 trades
+        const numPaths = 250;
+        const numTrades = 100;
+        const paths = [];
+        let maxDrawdowns = [];
+
+        for (let p = 0; p < numPaths; p++) {
+          let eq = balance;
+          let peak = balance;
+          let maxDd = 0;
+          const curve = [eq];
+          for (let t = 0; t < numTrades; t++) {
+            const riskAmt = eq * (riskPct / 100);
+            if (Math.random() < winRate) {
+              eq += riskAmt * rr;
+            } else {
+              eq -= riskAmt;
+            }
+            if (eq > peak) peak = eq;
+            const dd = (peak - eq) / peak;
+            if (dd > maxDd) maxDd = dd;
+            curve.push(eq);
+          }
+          paths.push(curve);
+          maxDrawdowns.push(maxDd);
+        }
+
+        paths.sort((a, b) => a[numTrades] - b[numTrades]);
+        const p10 = paths[Math.floor(numPaths * 0.10)];
+        const p50 = paths[Math.floor(numPaths * 0.50)];
+        const p90 = paths[Math.floor(numPaths * 0.90)];
+        const avgMaxDd = (maxDrawdowns.reduce((s, v) => s + v, 0) / numPaths) * 100;
+        const profitablePct = (paths.filter(c => c[numTrades] > balance).length / numPaths) * 100;
+
+        // Draw Monte Carlo Canvas
+        const canvas = document.getElementById("mcCanvas");
+        const ctx = canvas.getContext("2d");
+        const W = canvas.width, H = canvas.height;
+        ctx.clearRect(0, 0, W, H);
+
+        const padL = 16, padR = 72, padT = 18, padB = 20;
+        const plotW = W - padL - padR;
+        const plotH = H - padT - padB;
+        const allVals = p10.concat(p90);
+        const minEq = Math.min(...allVals) * 0.95;
+        const maxEq = Math.max(...allVals) * 1.05;
+        const eqRange = (maxEq - minEq) || 1;
+
+        const xOf = t => padL + (t / numTrades) * plotW;
+        const yOf = v => padT + ((maxEq - v) / eqRange) * plotH;
+
+        // Grid
+        ctx.strokeStyle = "#1e293b";
+        ctx.fillStyle = "#94a3b8";
+        ctx.font = "11px monospace";
+        for (let g = 0; g <= 4; g++) {
+          const val = minEq + (eqRange * g) / 4;
+          const y = yOf(val);
+          ctx.beginPath();
+          ctx.moveTo(padL, y);
+          ctx.lineTo(W - padR, y);
+          ctx.stroke();
+          ctx.fillText("$" + Math.round(val).toLocaleString(), W - padR + 6, y + 4);
+        }
+
+        // Faint background paths (sample 45 paths)
+        ctx.lineWidth = 1;
+        ctx.strokeStyle = "rgba(148, 163, 184, 0.14)";
+        for (let i = 0; i < numPaths; i += 5) {
+          ctx.beginPath();
+          paths[i].forEach((v, t) => t === 0 ? ctx.moveTo(xOf(t), yOf(v)) : ctx.lineTo(xOf(t), yOf(v)));
+          ctx.stroke();
+        }
+
+        // Highlight P10, P50, P90 curves
+        function drawCurve(curve, color, width) {
+          ctx.lineWidth = width;
+          ctx.strokeStyle = color;
+          ctx.beginPath();
+          curve.forEach((v, t) => t === 0 ? ctx.moveTo(xOf(t), yOf(v)) : ctx.lineTo(xOf(t), yOf(v)));
+          ctx.stroke();
+        }
+        drawCurve(p10, "#f43f5e", 2);
+        drawCurve(p50, "#38bdf8", 2.5);
+        drawCurve(p90, "#22c55e", 2);
+
+        document.getElementById("mcSummary").innerHTML =
+          '<span><i class="dot" style="background:#22c55e;"></i>90th Pct: $' + Math.round(p90[numTrades]).toLocaleString() + '</span>' +
+          '<span><i class="dot" style="background:#38bdf8;"></i>Median: $' + Math.round(p50[numTrades]).toLocaleString() + '</span>' +
+          '<span><i class="dot" style="background:#f43f5e;"></i>10th Pct: $' + Math.round(p10[numTrades]).toLocaleString() + '</span>' +
+          '<span>Profitable Paths: <strong style="color:#f8fafc;">' + profitablePct.toFixed(0) + '%</strong></span>' +
+          '<span>Avg Max Drawdown: <strong style="color:#f8fafc;">' + avgMaxDd.toFixed(1) + '%</strong></span>';
+      }
+
+      // Bind Quant Lab inputs
+      ["balanceInput", "riskInput", "slInput", "tpInput", "wrInput"].forEach(id => {
+        document.getElementById(id).addEventListener("input", runCalibrationAndMonteCarlo);
+      });
+      document.getElementById("volInput").addEventListener("input", () => {
+        runCalibrationAndMonteCarlo();
+        generateAndDrawPriceAction();
+      });
+      pairSelect.addEventListener("change", () => {
+        runCalibrationAndMonteCarlo();
+        generateAndDrawPriceAction();
+      });
+      document.getElementById("regenChartBtn").addEventListener("click", async function () {
+        const btn = this;
+        const pair = ALL_PAIRS.find(p => p.symbol === pairSelect.value) || ALL_PAIRS[0];
+        btn.disabled = true;
+        btn.textContent = "Reloading...";
+        delete histCache[pair.symbol];          // force fresh prices instead of the cached copy
+        await Promise.all([loadLive(), loadFresh()]);
+        runCalibrationAndMonteCarlo();
+        await generateAndDrawPriceAction();
+        renderDirectory();
+        btn.disabled = false;
+        btn.textContent = "Updated " + new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+        setTimeout(updateReloadLabel, 2500);
+      });
+      function updateReloadLabel() {
+        document.getElementById("regenChartBtn").textContent =
+          document.getElementById("modeSelect").value === "sim" ? "New Random Path" : "Reload Chart";
+      }
+      document.getElementById("modeSelect").addEventListener("change", updateReloadLabel);
+      document.getElementById("btRunBtn").addEventListener("click", runBacktest);
+      SAVE_IDS.concat(["pairSelect"]).forEach(id => document.getElementById(id).addEventListener("change", () => {
+        saveInputs();
+        document.getElementById("btResult").innerHTML = "";
+      }));
+      ["modeSelect", "tfSelect"].forEach(id => document.getElementById(id).addEventListener("change", () => {
+        runCalibrationAndMonteCarlo();
+        generateAndDrawPriceAction();
+      }));
+      document.getElementById("rerunMcBtn").addEventListener("click", runCalibrationAndMonteCarlo);
+
+      // Directory view logic
+      let activeCategory = "All";
+      let searchQuery = "";
+      const grid = document.getElementById("pairsGrid");
+      const statsBar = document.getElementById("statsBar");
+
+      function getFiltered() {
+        const q = searchQuery.trim().toLowerCase();
+        return ALL_PAIRS.filter(p => {
+          const matchCat = activeCategory === "All" || p.category === activeCategory;
+          const matchText = !q || p.symbol.toLowerCase().includes(q) || p.raw.toLowerCase().includes(q) ||
+            p.description.toLowerCase().includes(q) || p.nickname.toLowerCase().includes(q);
+          return matchCat && matchText;
+        });
+      }
+
+      function renderDirectory() {
+        const items = getFiltered();
+        statsBar.textContent = "Showing " + items.length + " of " + ALL_PAIRS.length + " currency pairs";
+        grid.innerHTML = items.map(p =>
+          '<article class="card">' +
+            '<div>' +
+              '<div class="card-top"><span class="symbol">' + p.symbol + '</span><span class="badge ' + p.category + '">' + p.category + '</span></div>' +
+              '<div class="name">' + p.description + '</div>' +
+              (p.nickname ? '<div class="name" style="color:#38bdf8;margin-top:2px;">Nickname: ' + p.nickname + '</div>' : '') +
+            '</div>' +
+            '<div class="meta">' +
+              '<span>' + (LIVE ? fmtPrice(p, livePrice(p)) + ' · ' : '') + 'Pip ' + p.pipSize + '</span>' +
+              '<div class="card-actions">' +
+                '<button class="mini-btn" type="button" data-sim="' + p.symbol + '">Chart</button>' +
+                '<button class="mini-btn" type="button" data-copy="' + p.raw + '">Copy</button>' +
+              '</div>' +
+            '</div>' +
+          '</article>'
+        ).join("");
+      }
+
+      grid.addEventListener("click", function (e) {
+        const copyBtn = e.target.closest("[data-copy]");
+        if (copyBtn) {
+          navigator.clipboard.writeText(copyBtn.getAttribute("data-copy"));
+          copyBtn.textContent = "Copied!";
+          setTimeout(() => { copyBtn.textContent = "Copy"; }, 900);
+          return;
+        }
+        const simBtn = e.target.closest("[data-sim]");
+        if (simBtn) {
+          pairSelect.value = simBtn.getAttribute("data-sim");
+          document.querySelector('[data-tab="labView"]').click();
+          runCalibrationAndMonteCarlo();
+          generateAndDrawPriceAction();
+        }
+      });
+
+      document.getElementById("filterGroup").addEventListener("click", function (e) {
+        if (!e.target.matches(".filter-btn")) return;
+        document.querySelectorAll(".filter-btn").forEach(b => b.classList.remove("active"));
+        e.target.classList.add("active");
+        activeCategory = e.target.dataset.category;
+        renderDirectory();
+      });
+
+      document.getElementById("searchInput").addEventListener("input", e => {
+        searchQuery = e.target.value;
+        renderDirectory();
+      });
+
+      document.getElementById("exportCsvBtn").addEventListener("click", function () {
+        const rows = [["Symbol", "Ticker", "Category", "Description", "Rate", "Pip Size", "Nickname"]];
+        getFiltered().forEach(p => rows.push([p.symbol, p.raw, p.category, p.description, LIVE ? fmtPrice(p, livePrice(p)) : "", p.pipLabel, p.nickname]));
+        const csv = rows.map(r => r.map(v => '"' + v + '"').join(",")).join("\n");
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
+        a.download = "forex-pairs.csv";
+        a.click();
+      });
+
+      // Initialize both views, then refresh with live rates
+      restoreInputs();
+      updateReloadLabel();
+      runCalibrationAndMonteCarlo();
+      renderDirectory();
+      Promise.all([loadLive(), loadFresh(), loadCosts(), loadCalendar(), loadCot()]).then(() => {
+        runCalibrationAndMonteCarlo();
+        generateAndDrawPriceAction();
+        renderDirectory();
+      });
+      // Pick up new 15-minute data while the page stays open
+      setInterval(async () => {
+        const before = FRESH_TIME;
+        await Promise.all([loadFresh(), loadCalendar()]);
+        renderInfo(ALL_PAIRS.find(p => p.symbol === pairSelect.value) || ALL_PAIRS[0]);
+        if (FRESH_TIME !== before) { runCalibrationAndMonteCarlo(); generateAndDrawPriceAction(); renderDirectory(); }
+      }, 5 * 60 * 1000);
+    });
+  </script>
+  <script>
+    // ---------- Trades as games: Trade Edge (open) and Trade History (graded) ----------
+    (function () {
+      const METHODS = [["bos_retest", "BoS Retest"], ["trend_pullback", "Trend Pullback"], ["mean_reversion", "RSI Fade"]];
+      const CONTEXT = [["trend_4h", "4h Trend"], ["rate_gap", "Rate Gap"], ["positioning", "Positioning"], ["news_tone", "News Tone"], ["event_risk", "Event Risk"]];
+      const MNAME = Object.fromEntries(METHODS);
+      const esc = t => String(t == null ? "" : t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+      const get = path => window.FX_BASE.then(b => fetch(b + path + "?t=" + Math.floor(Date.now() / 6e5))).then(r => { if (!r.ok) throw new Error(path + " " + r.status); return r.json(); });
+      let T = null, LIVE = {}, HIST = null, page = 1;
+      const sortState = { edge: { k: "composite", d: -1 }, hist: { k: "opened_chicago", d: -1 } };
+      const PER = 100;
+
+      ["edgeMethod", "histMethod"].forEach(id => {
+        const s = document.getElementById(id);
+        METHODS.forEach(([k, n]) => { const o = document.createElement("option"); o.value = k; o.textContent = n; s.appendChild(o); });
+      });
+
+      const pill = v => v == null ? '<span class="tg-small">–</span>' : '<span class="pill ' + (v >= 70 ? "s-hi" : v >= 50 ? "s-mid" : "s-lo") + '">' + v + '</span>';
+      const rec = r => r ? r.w + "-" + r.l + (r.win_rate != null ? " (" + r.win_rate + "%)" : "") : "0-0";
+      const nf = n => Number(n || 0).toLocaleString();
+      function cols(isHist) {
+        return [["pair", "Trade"], ["opened_chicago", "Opened (CT)"], ["by", "Triggered By"]]
+          .concat(METHODS, CONTEXT, [["composite", "Composite Edge"], ["result", "Result"], ["src", "Source"]]);
+      }
+      function val(r, k) {
+        if (k === "by") return (r.by || []).join(",");
+        if (["pair", "opened_chicago", "composite", "result", "src"].includes(k)) return r[k];
+        return (r.scores || {})[k];
+      }
+      function head(id, which) {
+        const st = sortState[which];
+        document.getElementById(id).innerHTML = "<tr>" + cols().map(([k, n]) =>
+          '<th data-k="' + k + '" data-w="' + which + '">' + n + (st.k === k ? (st.d > 0 ? " ▲" : " ▼") : "") + "</th>").join("") + "</tr>";
+      }
+      function sorted(rows, which) {
+        const { k, d } = sortState[which];
+        return rows.slice().sort((a, b) => {
+          let x = val(a, k), y = val(b, k);
+          if (x == null && y == null) return 0; if (x == null) return 1; if (y == null) return -1;
+          return (x > y ? 1 : x < y ? -1 : 0) * d;
+        });
+      }
+      function nowPrice(r) {
+        const p = LIVE[r.pair]; if (!p || r.result !== "Open") return "";
+        const buy = r.side === "Buy", pip = r.pair.endsWith("JPY") ? 0.01 : 0.0001;
+        const pl = ((p.price - r.entry) * (buy ? 1 : -1) / pip).toFixed(1);
+        return '<div class="tg-small">now ' + p.price + " (" + (pl > 0 ? "+" : "") + pl + " pips)</div>";
+      }
+      function row(r) {
+        const trade = "<b>" + esc(r.pair) + "</b> " + '<span style="color:' + (r.side === "Buy" ? "#22c55e" : "#f43f5e") + '">' + r.side + "</span>" +
+          '<div class="tg-small">@' + r.entry + " · SL " + (r.stop ?? "–") + " · TP " + (r.target ?? "–") + "</div>" + nowPrice(r);
+        const opened = esc(r.opened_chicago) + (r.opened_note ? '<div class="tg-small" title="' + esc(r.opened_note) + '">seen open (?)</div>' : "");
+        const by = (r.by || []).length ? r.by.map(m => MNAME[m] || m).join(", ") : '<span class="tg-small">' + (r.src === "Real" ? "none of the methods" : "–") + "</span>";
+        const res = '<span class="pill r-' + r.result + '">' + r.result + "</span>" + (r.closed_chicago ? '<div class="tg-small">' + esc(r.closed_chicago) + "</div>" : "") +
+          (r.graded_by ? '<div class="tg-small" title="' + esc(r.graded_by) + '">graded: ' + (r.graded_by.startsWith("Hark") ? "FOREX.com" : "prices") + "</div>" : "");
+        const ctxNote = r.context_as_of ? ' title="Rate gap, positioning and news as of ' + esc(r.context_as_of) + ' CT"' : "";
+        return "<tr><td>" + trade + "</td><td>" + opened + "</td><td>" + by + "</td>" +
+          METHODS.map(([k]) => '<td class="num">' + pill((r.scores || {})[k]) + "</td>").join("") +
+          CONTEXT.map(([k]) => '<td class="num"' + ctxNote + ">" + pill((r.scores || {})[k]) + "</td>").join("") +
+          '<td class="num">' + pill(r.composite) + "</td><td>" + res + '</td><td><span class="pill src-' + r.src + '">' + r.src + "</span></td></tr>";
+      }
+      function filt(rows, p) {
+        const src = document.getElementById(p + "Src").value, m = document.getElementById(p + "Method").value;
+        const q = document.getElementById(p + "Search").value.trim().toUpperCase().replace(/\s/g, "");
+        const res = p === "hist" ? document.getElementById("histRes").value : "All";
+        return rows.filter(r => (src === "All" || r.src === src) && (m === "All" || (r.by || []).includes(m)) &&
+          (!q || r.pair.replace("/", "").includes(q.replace("/", ""))) && (res === "All" || r.result === res));
+      }
+      function simLine(S) {
+        return "<span class='big'>Simulated " + rec(S) + "</span> " + nf(S.trades) + " trades, " + esc((S.from || "").slice(0, 10)) + " to " + esc((S.to || "").slice(0, 10)) +
+          (S.open ? ", " + S.open + " open" : "") + (S.net_r != null ? " · net " + (S.net_r > 0 ? "+" : "") + S.net_r + "R" : "");
+      }
+      function realLine(R) {
+        return "<span class='big'>Real " + rec(R) + "</span> " + R.trades + " trades" + (R.open ? ", " + R.open + " open" : "") + (R.w + R.l ? " · net " + (R.net_r > 0 ? "+" : "") + R.net_r + "R" : "");
+      }
+      function renderEdge() {
+        if (!T) return;
+        const rows = (T.real || []).filter(r => r.result === "Open").concat(T.simulated_open || []);
+        const S = T.summary.simulated, R = T.summary.real;
+        document.getElementById("edgeRec").innerHTML = realLine(R) + '<br>' + simLine(S) +
+          '<div class="sub">Open now: ' + rows.filter(r => r.src === "Real").length + " real, " + rows.filter(r => r.src === "Simulated").length +
+          " simulated. Updated " + esc(T.generated_chicago) + " CT. Real and Simulated records are kept apart.</div>";
+        head("edgeHead", "edge");
+        const f = sorted(filt(rows, "edge"), "edge");
+        document.getElementById("edgeBody").innerHTML = f.map(row).join("") || '<tr><td colspan="16" class="tg-small" style="padding:1.5rem;text-align:center;">No open trades match.</td></tr>';
+      }
+      function histRows() {
+        const real = (T.real || []).filter(r => r.result !== "Open");
+        return real.concat(HIST || T.simulated_recent || []);
+      }
+      function renderHist() {
+        if (!T) return;
+        const S = T.summary.simulated, R = T.summary.real;
+        const bm = METHODS.map(([k, n]) => n + " " + rec(S.by_method[k])).join(" · ");
+        const bc = Object.entries(S.by_composite || {}).map(([b, r]) => b + ": " + rec(r)).join(" · ");
+        document.getElementById("histRec").innerHTML = realLine(R) + "<br>" + simLine(S) +
+          '<div class="sub">Simulated by method: ' + bm + '</div><div class="sub">Simulated by Composite Edge: ' + bc + "</div>" +
+          '<div class="sub">' + (HIST ? "Showing every graded simulated trade." : "Showing the latest " + nf((T.simulated_recent || []).length) + " of " + nf(T.simulated_graded_total) + " graded simulated trades.") + "</div>";
+        head("histHead", "hist");
+        const f = sorted(filt(histRows(), "hist"), "hist");
+        const pages = Math.max(1, Math.ceil(f.length / PER)); page = Math.min(page, pages);
+        document.getElementById("histBody").innerHTML = f.slice((page - 1) * PER, page * PER).map(row).join("") ||
+          '<tr><td colspan="16" class="tg-small" style="padding:1.5rem;text-align:center;">No graded trades match.</td></tr>';
+        let pb = "";
+        if (pages > 1) {
+          const b = n => '<button class="mini-btn' + (n === page ? '" style="border-color:#38bdf8;color:#38bdf8' : "") + '" data-pg="' + n + '">' + n + "</button>";
+          const set = [...new Set([1, page - 2, page - 1, page, page + 1, page + 2, pages].filter(n => n >= 1 && n <= pages))].sort((a, b) => a - b);
+          pb = (page > 1 ? '<button class="mini-btn" data-pg="' + (page - 1) + '">‹</button>' : "") + set.map(b).join("") +
+            (page < pages ? '<button class="mini-btn" data-pg="' + (page + 1) + '">›</button>' : "") + ' <span class="tg-small">' + nf(f.length) + " trades</span>";
+        }
+        document.getElementById("histPages").innerHTML = pb;
+      }
+      document.getElementById("histPages").addEventListener("click", e => { const b = e.target.closest("[data-pg]"); if (b) { page = +b.dataset.pg; renderHist(); } });
+      document.addEventListener("click", e => {
+        const th = e.target.closest("th[data-w]"); if (!th) return;
+        const st = sortState[th.dataset.w];
+        if (st.k === th.dataset.k) st.d = -st.d; else { st.k = th.dataset.k; st.d = ["pair", "src", "by"].includes(st.k) ? 1 : -1; }
+        th.dataset.w === "edge" ? renderEdge() : renderHist();
+      });
+      ["edgeSrc", "edgeMethod", "edgeSearch"].forEach(id => document.getElementById(id).addEventListener("input", renderEdge));
+      ["histSrc", "histMethod", "histRes", "histSearch"].forEach(id => document.getElementById(id).addEventListener("input", () => { page = 1; renderHist(); }));
+      document.getElementById("histAll").addEventListener("click", async e => {
+        const btn = e.target; btn.disabled = true; btn.textContent = "Loading...";
+        try {
+          const h = await get("trades_history.json");
+          const ix = Object.fromEntries(h.cols.map((c, i) => [c, i]));
+          const sk = METHODS.concat(CONTEXT).map(x => x[0]);
+          HIST = h.rows.map(a => {
+            const sc = {}; sk.forEach(k => { if (a[ix[k]] != null) sc[k] = a[ix[k]]; });
+            return { src: "Simulated", pair: a[ix.pair], side: a[ix.side], entry: a[ix.entry], stop: a[ix.stop], target: a[ix.target], opened_chicago: a[ix.opened_chicago],
+              by: a[ix.by] ? a[ix.by].split(",") : [], scores: sc, composite: a[ix.composite], result: a[ix.result], closed_chicago: a[ix.closed_chicago] };
+          });
+          btn.textContent = "Full history loaded"; page = 1; renderHist();
+        } catch (err) { btn.disabled = false; btn.textContent = "Load full simulated history (retry)"; }
+      });
+
+      const LEG = [
+        ["Trade", "Pair, side, entry, stop (SL) and target (TP). Simulated entries already include the FOREX.com typical spread. Open trades also show the latest price and pips from entry."],
+        ["Opened (CT)", "Chicago time the setup appeared. Simulated: the close of the hour that triggered it. Real: when Hark saw the position open on FOREX.com (it may have been opened earlier)."],
+        ["Triggered By", "The methods that flagged this setup in that hour. Several can agree on one trade. Each method holds at most one open trade per pair."],
+        ["BoS Retest", "Price broke past a recent swing high or low, then came back to test that level and held. Higher means a cleaner break and a quicker retest."],
+        ["Trend Pullback", "In an established hourly trend, price dipped back to its short-term average and closed back in the trend direction. Higher means a stronger trend."],
+        ["RSI Fade", "Momentum reached an extreme and the trade bets on a snap back. Higher means more stretched."],
+        ["4h Trend", "Whether the 4-hour trend points the same way as the trade. Above 50 agrees, below 50 fights it."],
+        ["Rate Gap", "Whether the interest-rate gap between the two currencies favors this side. Live only: filled for open trades as of when Hark first saw them; a dash in history because past values are not stored."],
+        ["Positioning", "Futures speculators (CFTC COT) plus the retail crowd read the other way (FXSSI). Above 50 supports the trade. Live only, like Rate Gap."],
+        ["News Tone", "Recent headline tone for the two currencies. Above 50 leans the trade's way. Live only."],
+        ["Event Risk", "Higher is calmer. Drops when a big scheduled release for either currency is close to the entry."],
+        ["Composite Edge", "Blends the method scores with the context scores, with a bump when several methods agree. A ranking, not a probability; the history tab shows how each band has actually done."],
+        ["Result", "W: target reached before stop. L: stop reached first, or both inside the same candle. Open: neither yet. Real trades are graded from prices and should be confirmed on FOREX.com."],
+        ["Source", "Real: Alex's FOREX.com trades, entered by Hark (no sizes or balances). Simulated: a replay of stored hourly candles that only uses data available at each hour. Their records are never merged."]
+      ];
+      const legend = '<h3>How to read this</h3><div class="grid2">' + LEG.map(([k, v]) => "<div><b>" + k + ".</b> " + v + "</div>").join("") +
+        '</div><p style="margin-top:0.6rem;">Simulated results use Yahoo mid prices and FOREX.com typical spreads; slippage and overnight rollover are not included. A study tool, not financial advice.</p>';
+      document.getElementById("edgeLegend").innerHTML = legend;
+      document.getElementById("histLegend").innerHTML = legend;
+
+      async function load() {
+        try { T = await get("trades.json"); } catch (e) {
+          ["edgeRec", "histRec"].forEach(id => document.getElementById(id).textContent = "Trades file not published yet (it is built by the data workflow).");
+          return;
+        }
+        try { LIVE = (await get("live.json")).pairs || {}; } catch (e) {}
+        renderEdge(); renderHist();
+      }
+      load();
+      setInterval(load, 10 * 60 * 1000);
+    })();
+  </script>
+</body>
+</html>
